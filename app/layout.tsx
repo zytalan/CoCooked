@@ -1,0 +1,42 @@
+import type { Metadata, Viewport } from "next";
+import { Geist } from "next/font/google";
+import Link from "next/link";
+import { Suspense } from "react";
+import { UserMenu } from "@/components/user-menu";
+import { t } from "@/lib/strings";
+import "./globals.css";
+
+const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
+
+export const metadata: Metadata = {
+  title: { default: t.appName, template: `%s · ${t.appName}` },
+  description: t.tagline,
+  manifest: "/manifest.webmanifest",
+};
+
+export const viewport: Viewport = { themeColor: "#b4532a" };
+
+export default function RootLayout({ children }: LayoutProps<"/">) {
+  return (
+    <html lang="en" className={`${geistSans.variable} h-full antialiased`}>
+      <body className="flex min-h-full flex-col font-sans">
+        <header className="border-b border-line bg-surface">
+          <div className="mx-auto flex max-w-4xl items-center justify-between gap-4 px-4 py-3">
+            <Link href="/" className="text-lg font-semibold tracking-tight">
+              <span className="text-accent">Co</span>Cooked
+            </Link>
+            <Suspense fallback={null}>
+              <UserMenu />
+            </Suspense>
+          </div>
+        </header>
+        <main className="mx-auto w-full max-w-4xl flex-1 px-4 py-6">
+          <Suspense fallback={<p className="text-muted">Loading…</p>}>{children}</Suspense>
+        </main>
+        <footer className="border-t border-line py-4 text-center text-xs text-muted">
+          Recipes are shared under CC BY-SA 4.0 · forks credit their ancestors
+        </footer>
+      </body>
+    </html>
+  );
+}

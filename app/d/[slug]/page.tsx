@@ -1,0 +1,105 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { Differences, Stars, UserLink } from "@/components/ui";
+import { requireUser } from "@/lib/auth";
+import { config } from "@/lib/config";
+import { getDish, getDishBoard } from "@/lib/queries";
+import type { SortMode } from "@/lib/ranking";
+import { t } from "@/lib/strings";
+
+const SORTS: SortMode[] = ["top", "newest", "forked"];
+
+export default async function DishPage({ params, searchParams }: PageProps<"/d/[slug]">) {
+  await requireUser();
+  const { slug } = await params;
+  const sp = await searchParams;
+  const sort = SORTS.includes(sp.sort as SortMode) ? (sp.sort as SortMode) : "top";
+  const dish = await getDish(slug);
+  if (!dish) notFound();
+  const board = await getDishBoard(dish, sort);
+
+  return (
+    <div className="flex flex-col gap-6">
+      <header>
+        <h1 className="text-3xl font-semibold">{dish.name}</h1>
+        <p className="text-muted">{dish.description}</p>
+        <div className="mt-3 flex gap-3 text-sm">
+          <Link href={`/d/${slug}/tree`} className="link">{t.familyTree}</Link>
+          <Link href={`/d/${slug}/compare`} className="link">Compare top versions</Link>
+        </div>
+      </header>
+
+      <form action={`/d/${slug}/compare`} className="flex flex-col gap-3">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-lg font-medium">Ranked by cooks</h2>
+          <nav className="flex gap-1 text-sm">
+            {SORTS.map((s) => (
+              <Link
+                key={s}
+                href={`/d/${slug}?sort=${s}`}
+                className={`rounded-full px-3 py-1 ${s === sort ? "bg-accent text-white" : "hover:bg-accent-soft"}`}
+              >
+                {t.sort[s]}
+              </Link>
+            ))}
+          </nav>
+        </div>
+        {board.ranked.length === 0 && (
+          <p className="text-sm text-muted">No version has {config.ranking.needsCooksBelow} cooks yet.</p>
+        )}
+        <ol className="flex flex-col gap-2">
+          {board.ranked.map((r, i) => {
+            const s = board.stats.get(r.id)!;
+            return (
+              <li key={r.id} className="card flex gap-3">
+                <input type="checkbox" name="ids" value={r.id} aria-label={`Compare ${r.title}`} className="mt-1.5 accent-[var(--accent)]" />
+                <div className="flex-1">
+                  <div className="flex flex-wrap items-baseline justify-between gap-2">
+                    <Link href={`/r/${r.id}`} className="font-medium hover:text-accent">
+                      {sort === "top" && <span className="mr-2 text-muted">#{i + 1}</span>}
+                      {r.title}
+                    </Link>
+                    <span className="flex items-center gap-2 text-sm">
+                      <Stars value={s.avg} />
+                      <span className="text-muted">{s.score!.toFixed(2)} · {t.cooks(s.cookCount)} · {t.forks(r.forkCount)}</span>
+                    </span>
+                  </div>
+                  <p className="text-sm text-muted">by <UserLink username={r.author_username} name={r.author_name} /></p>
+                  {r.id === board.topId ? (
+                    <p className="text-sm text-good">Top version</p>
+                  ) : (
+                    <Differences items={board.differences.get(r.id)} />
+                  )}
+                </div>
+              </li>
+            );
+          })}
+        </ol>
+
+        <h2 className="mt-4 text-lg font-medium">{t.needsCooks}</h2>
+        <p className="-mt-2 text-sm text-muted">{t.needsCooksHint(config.ranking.needsCooksBelow)}</p>
+        <ul className="flex flex-col gap-2">
+          {board.needsCooks.map((r) => {
+            const s = board.stats.get(r.id)!;
+            return (
+              <li key={r.id} className="card flex gap-3">
+                <input type="checkbox" name="ids" value={r.id} aria-label={`Compare ${r.title}`} className="mt-1.5 accent-[var(--accent)]" />
+                <div className="flex-1">
+                  <div className="flex flex-wrap items-baseline justify-between gap-2">
+                    <Link href={`/r/${r.id}`} className="font-medium hover:text-accent">{r.title}</Link>
+                    <span className="text-sm text-muted">{s.n}/{config.ranking.needsCooksBelow} cooks to rank</span>
+                  </div>
+                  <p className="text-sm text-muted">by <UserLink username={r.author_username} name={r.author_name} /></p>
+                  <Differences items={board.differences.get(r.id)} />
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+        <div className="sticky bottom-3 flex justify-end">
+          <button className="btn shadow">Compare selected</button>
+        </div>
+      </form>
+    </div>
+  );
+}
