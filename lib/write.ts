@@ -1,5 +1,5 @@
 /** Writes shared by server actions and the demo seed. Takes a Db so it has no Next.js imports. */
-import type { Db } from "./db";
+import type { Db } from "./db-core";
 import { config } from "./config";
 import { computeDiff, type DiffLine } from "./diff";
 import { matchIngredient, parseLine, type AliasIndex } from "./ingredient-parser";

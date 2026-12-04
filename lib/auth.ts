@@ -1,27 +1,39 @@
 /**
- * DEV SIGN-IN — placeholder until Supabase Auth (magic link + Google, spec F1).
- * Sign-up needs an invite code (D5); sign-in is by username only, with an
- * HMAC-signed cookie. Refuses to run on Vercel unless ALLOW_DEV_AUTH=1, so a
- * deploy can't silently ship username-only login.
+ * Sign-in. Two modes:
+ * - Supabase Auth (production): email magic link, optional Google. Used when
+ *   NEXT_PUBLIC_SUPABASE_URL and a publishable/anon key are set.
+ * - Dev sign-in (local only): username + invite code, HMAC-signed cookie.
+ *   Refused on Vercel unless ALLOW_DEV_AUTH=1.
+ * Either way, using the site needs a CoCooked profile, and creating a profile
+ * needs an invite code (D5).
  */
 import "server-only";
 import crypto from "node:crypto";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { getDb } from "./db";
+import { supabaseEnv, supabaseServer } from "./supabase";
 
-const COOKIE = "cc_session";
+export type AuthMode = "supabase" | "dev";
+export const authMode = (): AuthMode => (supabaseEnv() ? "supabase" : "dev");
+
+export type CurrentUser = { id: string; username: string; display_name: string; role: string };
+export type Identity = { authUserId: string; email: string | null };
+
+const PROFILE_COLS = "id, username, display_name, role";
+
+// ---------- dev mode ----------
+const DEV_COOKIE = "cc_session";
 const secret = () => process.env.SESSION_SECRET ?? "dev-only-secret-change-me";
-
-export function devAuthAllowed() {
-  return !process.env.VERCEL || process.env.ALLOW_DEV_AUTH === "1";
-}
-
 const sign = (v: string) => crypto.createHmac("sha256", secret()).update(v).digest("base64url");
 
-export async function setSession(profileId: string) {
-  if (!devAuthAllowed()) throw new Error("Dev sign-in is disabled in this deployment.");
-  (await cookies()).set(COOKIE, `${profileId}.${sign(profileId)}`, {
+export function devAuthAllowed() {
+  return authMode() === "dev" && (!process.env.VERCEL || process.env.ALLOW_DEV_AUTH === "1");
+}
+
+export async function setDevSession(profileId: string) {
+  if (!devAuthAllowed()) throw new Error("Dev sign-in is disabled here.");
+  (await cookies()).set(DEV_COOKIE, `${profileId}.${sign(profileId)}`, {
     httpOnly: true,
     sameSite: "lax",
     secure: process.env.NODE_ENV === "production",
@@ -30,26 +42,66 @@ export async function setSession(profileId: string) {
   });
 }
 
-export async function clearSession() {
-  (await cookies()).delete(COOKIE);
-}
-
-export type CurrentUser = { id: string; username: string; display_name: string; role: string };
-
-export async function currentUser(): Promise<CurrentUser | null> {
-  const raw = (await cookies()).get(COOKIE)?.value;
+async function devUser(): Promise<CurrentUser | null> {
+  const raw = (await cookies()).get(DEV_COOKIE)?.value;
   if (!raw || !devAuthAllowed()) return null;
   const [id, mac] = raw.split(".");
   const expected = sign(id);
   if (!mac || mac.length !== expected.length || !crypto.timingSafeEqual(Buffer.from(mac), Buffer.from(expected)))
     return null;
   const db = await getDb();
-  const [u] = await db.query<CurrentUser>("select id, username, display_name, role from profiles where id = $1", [id]);
+  const [u] = await db.query<CurrentUser>(`select ${PROFILE_COLS} from profiles where id = $1`, [id]);
   return u ?? null;
+}
+
+// ---------- supabase mode ----------
+/** The signed-in Supabase account, whether or not it has a CoCooked profile yet. */
+export async function currentIdentity(): Promise<Identity | null> {
+  if (authMode() !== "supabase") return null;
+  const supabase = await supabaseServer();
+  const { data } = await supabase.auth.getClaims();
+  const c = data?.claims;
+  if (!c?.sub) return null;
+  return { authUserId: c.sub, email: typeof c.email === "string" ? c.email.toLowerCase() : null };
+}
+
+/**
+ * The seed creates the site owner's profile (username "alan") before anyone
+ * can sign in. The first sign-in with ADMIN_EMAIL claims it.
+ */
+async function claimOwnerProfile(identity: Identity): Promise<CurrentUser | null> {
+  const admin = process.env.ADMIN_EMAIL?.trim().toLowerCase();
+  if (!admin || identity.email !== admin) return null;
+  const db = await getDb();
+  const [u] = await db.query<CurrentUser>(
+    `update profiles set auth_user_id = $1
+      where id = (select id from profiles where role = 'admin' and auth_user_id is null order by created_at limit 1)
+      returning ${PROFILE_COLS}`,
+    [identity.authUserId],
+  );
+  return u ?? null;
+}
+
+export async function currentUser(): Promise<CurrentUser | null> {
+  if (authMode() === "dev") return devUser();
+  const identity = await currentIdentity();
+  if (!identity) return null;
+  const db = await getDb();
+  const [u] = await db.query<CurrentUser>(`select ${PROFILE_COLS} from profiles where auth_user_id = $1`, [identity.authUserId]);
+  return u ?? (await claimOwnerProfile(identity));
 }
 
 export async function requireUser(): Promise<CurrentUser> {
   const u = await currentUser();
-  if (!u) redirect("/");
-  return u;
+  if (u) return u;
+  if (await currentIdentity()) redirect("/welcome");
+  redirect("/");
 }
+
+export async function signOutEverywhere() {
+  (await cookies()).delete(DEV_COOKIE);
+  if (authMode() === "supabase") await (await supabaseServer()).auth.signOut();
+}
+
+/** Invite code remembered between /join/[code] and finishing sign-up on /welcome. */
+export const INVITE_COOKIE = "cc_invite";

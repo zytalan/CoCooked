@@ -4,7 +4,8 @@
  * Recipes and logs here are UNTESTED PLACEHOLDERS, not real cooks — replace
  * them with the founding group's tested versions before anyone sees the site.
  */
-import type { Db } from "@/lib/db";
+import crypto from "node:crypto";
+import type { Db, SeedMode } from "@/lib/db-core";
 import { addCookLog, loadAliasIndex, publishRecipe, resolveLines } from "@/lib/write";
 import { seedIngredients } from "./ingredients";
 import { photoCredit, worldDishes, worldPhotos } from "./world";
@@ -240,7 +241,13 @@ const logs: [string, string, number, string[], number][] = [
 
 const daysAgo = (d: number) => new Date(Date.now() - d * 86_400_000);
 
-export async function seedDemo(db: Db) {
+/**
+ * full: everything below, including the placeholder cooks and their logs.
+ * starter: ingredients, one invite, the site owner's profile, all dishes and
+ *   recipes authored by the owner, no fake people and no cook logs.
+ */
+export async function seedDemo(db: Db, mode: Exclude<SeedMode, "none"> = "full") {
+  const full = mode === "full";
   // Ingredients and aliases.
   const ingId = new Map<string, string>();
   for (const ing of seedIngredients) {
@@ -257,19 +264,24 @@ export async function seedDemo(db: Db) {
       await db.query("insert into ingredient_aliases (ingredient_id, alias) values ($1,$2)", [ingId.get(ing.name), a]);
   }
 
+  // Production invite codes must not be guessable: INVITE_CODE, or a random one.
+  const inviteCode = full ? "founding-cooks" : (process.env.INVITE_CODE ?? crypto.randomBytes(6).toString("base64url"));
   const [{ id: inviteId }] = await db.query<{ id: string }>(
-    "insert into invites (code, label, max_uses) values ('founding-cooks', 'Founding cooks (demo)', 50) returning id",
+    "insert into invites (code, label, max_uses) values ($1, $2, 50) returning id",
+    [inviteCode, full ? "Founding cooks (demo)" : "Founding cooks"],
   );
+  if (!full) console.log(`Invite link path: /join/${inviteCode}`);
 
   const userId = new Map<string, string>();
-  for (const u of users) {
+  const people = full ? users : users.filter((u) => u.username === "alan");
+  for (const u of people) {
     const [{ id }] = await db.query<{ id: string }>(
       "insert into profiles (username, display_name, role, invited_via, created_at) values ($1,$2,$3,$4,$5) returning id",
       [u.username, u.display, u.role ?? "user", inviteId, daysAgo(45)],
     );
     userId.set(u.username, id);
   }
-  await db.query("update invites set uses = $2, created_by = $3 where id = $1", [inviteId, users.length, userId.get("alan")]);
+  await db.query("update invites set uses = $2, created_by = $3 where id = $1", [inviteId, people.length, userId.get("alan")]);
 
   const dishId = new Map<string, string>();
   for (const d of dishes) {
@@ -286,7 +298,7 @@ export async function seedDemo(db: Db) {
     const id = await publishRecipe(db, {
       dishId: dishId.get(r.dish)!,
       parentId: r.parent ? recipeId.get(r.parent)! : null,
-      authorId: userId.get(r.author)!,
+      authorId: userId.get(full ? r.author : "alan")!,
       title: r.title,
       summary: r.summary,
       servings: r.servings,
@@ -294,7 +306,7 @@ export async function seedDemo(db: Db) {
       difficulty: r.difficulty,
       steps: r.steps,
       tags: r.tags,
-      sourceNote: "Demo seed: untested placeholder",
+      sourceNote: "Starter recipe: untested placeholder",
       lines: resolveLines(r.ingredients, aliases),
       publishedAt: daysAgo(r.daysAgo),
     });
@@ -327,7 +339,7 @@ export async function seedDemo(db: Db) {
     });
   }
 
-  for (const [key, user, rating, tags, d] of logs) {
+  for (const [key, user, rating, tags, d] of full ? logs : []) {
     await addCookLog(db, {
       recipeId: recipeId.get(key)!,
       userId: userId.get(user)!,
