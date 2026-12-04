@@ -1,0 +1,422 @@
+{
+  "amatriciana": {
+    "file": "File:Bucatini allamatriciana.jpg",
+    "author": "Popo le Chien",
+    "license": "CC0",
+    "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+    "source": "https://commons.wikimedia.org/wiki/File:Bucatini_allamatriciana.jpg"
+  },
+  "bibimbap": {
+    "file": "File:Dolsot-bibimbap.jpg",
+    "author": "Sous Chef",
+    "license": "CC BY 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Dolsot-bibimbap.jpg"
+  },
+  "blanquette-de-veau": {
+    "file": "File:Blanquette de veau à l'ancienne 04.jpg",
+    "author": "Arnaud 25",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Blanquette_de_veau_%C3%A0_l%27ancienne_04.jpg"
+  },
+  "boeuf-bourguignon": {
+    "file": "File:Beef bourguignon NYT.jpg",
+    "author": "Slayschips",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Beef_bourguignon_NYT.jpg"
+  },
+  "bulgogi": {
+    "file": "File:Bulgogi 2.jpg",
+    "author": "국립국어원",
+    "license": "CC BY-SA 2.0 kr",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0/kr/deed.en",
+    "source": "https://commons.wikimedia.org/wiki/File:Bulgogi_2.jpg"
+  },
+  "cassoulet": {
+    "file": "File:Bowl of cassoulet.JPG",
+    "author": "BrokenSphere",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Bowl_of_cassoulet.JPG"
+  },
+  "chahan": {
+    "file": "File:Asa chahan by ayustety in Naha, Okinawa.jpg",
+    "author": "ayustety",
+    "license": "CC BY-SA 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Asa_chahan_by_ayustety_in_Naha,_Okinawa.jpg"
+  },
+  "cheeseburger": {
+    "file": "File:Cheeseburger.jpg",
+    "author": "Renee Comet (photographer)",
+    "license": "Public domain",
+    "licenseUrl": "",
+    "source": "https://commons.wikimedia.org/wiki/File:Cheeseburger.jpg"
+  },
+  "chicken-enchiladas": {
+    "file": "File:Enchilada Rice Beans.jpg",
+    "author": "Jon Sullivan",
+    "license": "Public domain",
+    "licenseUrl": "",
+    "source": "https://commons.wikimedia.org/wiki/File:Enchilada_Rice_Beans.jpg"
+  },
+  "chicken-noodle-soup": {
+    "file": "File:Chicken Noodle Soup.jpg",
+    "author": "Hoyabird8",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Chicken_Noodle_Soup.jpg"
+  },
+  "chicken-pot-pie": {
+    "file": "File:ChickenpotpieswholeFeb09.jpg",
+    "author": "avlxyz at https://www.flickr.com/photos/avlxyz/",
+    "license": "CC BY-SA 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+    "source": "https://commons.wikimedia.org/wiki/File:ChickenpotpieswholeFeb09.jpg"
+  },
+  "chili-con-carne": {
+    "file": "File:Bowl of chili.jpg",
+    "author": "Carstor",
+    "license": "CC BY-SA 2.5",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.5",
+    "source": "https://commons.wikimedia.org/wiki/File:Bowl_of_chili.jpg"
+  },
+  "chocolate-chip-cookies": {
+    "file": "File:Choco chip cookie.png",
+    "author": "brainloc on sxc.hu (Bob Smith)",
+    "license": "CC BY 2.5",
+    "licenseUrl": "https://creativecommons.org/licenses/by/2.5",
+    "source": "https://commons.wikimedia.org/wiki/File:Choco_chip_cookie.png"
+  },
+  "choucroute-garnie": {
+    "file": "File:2021-01-10 13-08-38 ILCE-6500 DSC01353 DxO (50958169387).jpg",
+    "author": "Miguel Discart",
+    "license": "CC BY-SA 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+    "source": "https://commons.wikimedia.org/wiki/File:2021-01-10_13-08-38_ILCE-6500_DSC01353_DxO_(50958169387).jpg"
+  },
+  "cotoletta-milanese": {
+    "file": "File:Cotoletta e patate al forno.jpg",
+    "author": "Paolo Piscolla",
+    "license": "CC BY-SA 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Cotoletta_e_patate_al_forno.jpg"
+  },
+  "crepes": {
+    "file": "File:Crepes dsc07085.jpg",
+    "author": "David Monniaux",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "http://creativecommons.org/licenses/by-sa/3.0/",
+    "source": "https://commons.wikimedia.org/wiki/File:Crepes_dsc07085.jpg"
+  },
+  "doenjang-jjigae": {
+    "file": "File:Doenjang-jjigae.jpg",
+    "author": "jyleen21",
+    "license": "CC0",
+    "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+    "source": "https://commons.wikimedia.org/wiki/File:Doenjang-jjigae.jpg"
+  },
+  "egg-fried-rice": {
+    "file": "File:Egg Fried Rice.jpg",
+    "author": "Gaurav Dhwaj Khadka",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Egg_Fried_Rice.jpg"
+  },
+  "fried-chicken": {
+    "file": "File:Fried-Chicken-Set.jpg",
+    "author": "Evan-Amos",
+    "license": "CC0",
+    "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+    "source": "https://commons.wikimedia.org/wiki/File:Fried-Chicken-Set.jpg"
+  },
+  "gratin-dauphinois": {
+    "file": "File:Gratin dauphinois.jpg",
+    "author": "Ludovic Péron",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Gratin_dauphinois.jpg"
+  },
+  "gyoza": {
+    "file": "File:Gyoza (1795595350).jpg",
+    "author": "David Pursehouse from Kawasaki, Japan",
+    "license": "CC BY 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Gyoza_(1795595350).jpg"
+  },
+  "haemul-pajeon": {
+    "file": "File:Korean pancake-Pajeon-05.jpg",
+    "author": "by Tales of an LA Addict (Abby) at Flickr",
+    "license": "CC BY-SA 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Korean_pancake-Pajeon-05.jpg"
+  },
+  "hambagu": {
+    "file": "File:Hamburg-Steak.jpg",
+    "author": "MaedaAkihiko",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Hamburg-Steak.jpg"
+  },
+  "hong-shao-rou": {
+    "file": "File:紅燒肉 Braised pork in brown sauce.jpg",
+    "author": "FotoosVanRobin Photostream",
+    "license": "CC BY 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+    "source": "https://commons.wikimedia.org/wiki/File:%E7%B4%85%E7%87%92%E8%82%89_Braised_pork_in_brown_sauce.jpg"
+  },
+  "japanese-curry": {
+    "file": "File:Beef curry rice 003.jpg",
+    "author": "Ocdp",
+    "license": "CC0",
+    "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+    "source": "https://commons.wikimedia.org/wiki/File:Beef_curry_rice_003.jpg"
+  },
+  "japchae": {
+    "file": "File:Korean cuisine japchae.jpg",
+    "author": "Unknown author",
+    "license": "CC BY 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Korean_cuisine_japchae.jpg"
+  },
+  "jeyuk-bokkeum": {
+    "file": "File:Jeyuk-bokkeum 1.jpg",
+    "author": "Charles Haynes",
+    "license": "CC BY-SA 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Jeyuk-bokkeum_1.jpg"
+  },
+  "jiaozi": {
+    "file": "File:台灣南投草屯水餃Nantou, Taiwan Caotun dumplings.jpg",
+    "author": "Yeepunchmen",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:%E5%8F%B0%E7%81%A3%E5%8D%97%E6%8A%95%E8%8D%89%E5%B1%AF%E6%B0%B4%E9%A4%83Nantou,_Taiwan_Caotun_dumplings.jpg"
+  },
+  "karaage": {
+    "file": "File:Chicken karaage 003.jpg",
+    "author": "Ocdp",
+    "license": "CC0",
+    "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+    "source": "https://commons.wikimedia.org/wiki/File:Chicken_karaage_003.jpg"
+  },
+  "katsudon": {
+    "file": "File:Katsudon 001.jpg",
+    "author": "Ocdp",
+    "license": "CC0",
+    "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+    "source": "https://commons.wikimedia.org/wiki/File:Katsudon_001.jpg"
+  },
+  "kimchi-fried-rice": {
+    "file": "File:Kimchi fried rice.jpg",
+    "author": "Sharon Ang",
+    "license": "CC0",
+    "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+    "source": "https://commons.wikimedia.org/wiki/File:Kimchi_fried_rice.jpg"
+  },
+  "kimchi-jjigae": {
+    "file": "File:Korean stew dish - Kimchi-jjigae Kimchi Stew 2019 (01).jpg",
+    "author": "한국농수산식품유통공사",
+    "license": "KOGL Type 1",
+    "licenseUrl": "http://www.kogl.or.kr/info/licenseType1.do",
+    "source": "https://commons.wikimedia.org/wiki/File:Korean_stew_dish_-_Kimchi-jjigae_Kimchi_Stew_2019_(01).jpg"
+  },
+  "kung-pao-chicken": {
+    "file": "File:Kung-pao-shanghai.jpg",
+    "author": "Steven G. Johnson",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Kung-pao-shanghai.jpg"
+  },
+  "lasagne-bolognese": {
+    "file": "File:Lasagne - stonesoup.jpg",
+    "author": "jules / stonesoup",
+    "license": "CC BY 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Lasagne_-_stonesoup.jpg"
+  },
+  "mac-and-cheese": {
+    "file": "File:Original Mac n Cheese .jpg",
+    "author": "Texasfoodgawker",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Original_Mac_n_Cheese_.jpg"
+  },
+  "mapo-tofu": {
+    "file": "File:Chen Mapo Tofu.jpg",
+    "author": "ZhengZhou",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Chen_Mapo_Tofu.jpg"
+  },
+  "meatloaf": {
+    "file": "File:MeatloafWithSauce.jpg",
+    "author": "Renee Comet (photographer)",
+    "license": "Public domain",
+    "licenseUrl": "",
+    "source": "https://commons.wikimedia.org/wiki/File:MeatloafWithSauce.jpg"
+  },
+  "miso-soup": {
+    "file": "File:Miso Soup 001.jpg",
+    "author": "Ocdp",
+    "license": "CC0",
+    "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+    "source": "https://commons.wikimedia.org/wiki/File:Miso_Soup_001.jpg"
+  },
+  "miyeok-guk": {
+    "file": "File:Miyeok-guk.jpg",
+    "author": "국립국어원",
+    "license": "CC BY-SA 2.0 kr",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0/kr/deed.en",
+    "source": "https://commons.wikimedia.org/wiki/File:Miyeok-guk.jpg"
+  },
+  "nikujaga": {
+    "file": "File:Braised pork and potatoes (3089327692).jpg",
+    "author": "Yumi Kimura from Yokohama, JAPAN",
+    "license": "CC BY-SA 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Braised_pork_and_potatoes_(3089327692).jpg"
+  },
+  "oyakodon": {
+    "file": "File:Oyakodon 003.jpg",
+    "author": "Ocdp",
+    "license": "CC0",
+    "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+    "source": "https://commons.wikimedia.org/wiki/File:Oyakodon_003.jpg"
+  },
+  "parmigiana": {
+    "file": "File:Parmigiana di melanzane.jpg",
+    "author": "Schellenberg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Parmigiana_di_melanzane.jpg"
+  },
+  "pasta-al-pesto": {
+    "file": "File:Trofie al pesto.jpg",
+    "author": "Eluinie",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Trofie_al_pesto.jpg"
+  },
+  "pizza-margherita": {
+    "file": "File:Neapolitan pizza at Trappica (48701940197).jpg",
+    "author": "Bex Walton from London, England",
+    "license": "CC BY 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Neapolitan_pizza_at_Trappica_(48701940197).jpg"
+  },
+  "pot-roast": {
+    "file": "File:American pot roast.jpg",
+    "author": "Mark Miller",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:American_pot_roast.jpg"
+  },
+  "poulet-roti": {
+    "file": "File:Poulet rôti aux pommes de terre.jpg",
+    "author": "Cheikh cherif",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Poulet_r%C3%B4ti_aux_pommes_de_terre.jpg"
+  },
+  "quiche-lorraine": {
+    "file": "File:Quiche.jpg",
+    "author": "Ghouston",
+    "license": "CC0",
+    "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+    "source": "https://commons.wikimedia.org/wiki/File:Quiche.jpg"
+  },
+  "raclette": {
+    "file": "File:Raclette 20040817 140816.jpg",
+    "author": "Ka23 13",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Raclette_20040817_140816.jpg"
+  },
+  "ratatouille": {
+    "file": "File:Ratatouille home cooked.jpg",
+    "author": "Jack145945",
+    "license": "CC0",
+    "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+    "source": "https://commons.wikimedia.org/wiki/File:Ratatouille_home_cooked.jpg"
+  },
+  "risotto-milanese": {
+    "file": "File:Risotto alla Milanese.JPG",
+    "author": "Number55",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Risotto_alla_Milanese.JPG"
+  },
+  "shogayaki": {
+    "file": "File:Shogayaki 002.jpg",
+    "author": "Ocdp",
+    "license": "CC0",
+    "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+    "source": "https://commons.wikimedia.org/wiki/File:Shogayaki_002.jpg"
+  },
+  "spaghetti-carbonara": {
+    "file": "File:Espaguetis carbonara.jpg",
+    "author": "Javier Somoza",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Espaguetis_carbonara.jpg"
+  },
+  "spaghetti-pomodoro": {
+    "file": "File:Spaghetti al pomodoro 3.jpg",
+    "author": "10Rosso",
+    "license": "CC BY 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Spaghetti_al_pomodoro_3.jpg"
+  },
+  "steamed-fish": {
+    "file": "File:Ginger Scallion Red Perch (50-366) (25058329532).jpg",
+    "author": "Tim Sackton from Somerville, MA",
+    "license": "CC BY-SA 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Ginger_Scallion_Red_Perch_(50-366)_(25058329532).jpg"
+  },
+  "sweet-sour-ribs": {
+    "file": "File:糖醋排骨.JPG",
+    "author": "施雅敏",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+    "source": "https://commons.wikimedia.org/wiki/File:%E7%B3%96%E9%86%8B%E6%8E%92%E9%AA%A8.JPG"
+  },
+  "tagliatelle-ragu": {
+    "file": "File:Tagliatelle al ragù (image modified).jpg",
+    "author": "Ivan Vighetto",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "http://creativecommons.org/licenses/by-sa/3.0/",
+    "source": "https://commons.wikimedia.org/wiki/File:Tagliatelle_al_rag%C3%B9_(image_modified).jpg"
+  },
+  "tomato-egg-stir-fry": {
+    "file": "File:番茄炒蛋2.PNG",
+    "author": "三島堂",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:%E7%95%AA%E8%8C%84%E7%82%92%E8%9B%8B2.PNG"
+  },
+  "tteokbokki": {
+    "file": "File:Tteokbokki.JPG",
+    "author": "Popo le Chien",
+    "license": "CC0",
+    "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+    "source": "https://commons.wikimedia.org/wiki/File:Tteokbokki.JPG"
+  },
+  "twice-cooked-pork": {
+    "file": "File:Twice cooked pork, Jia Yan, 5 rue Humblot, Paris 003.jpg",
+    "author": "Guilhem Vellut from Paris, France",
+    "license": "CC BY 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Twice_cooked_pork,_Jia_Yan,_5_rue_Humblot,_Paris_003.jpg"
+  },
+  "yuxiang-shredded-pork": {
+    "file": "File:Fish flavoured sliced pork from Melbourne.jpg",
+    "author": "avlxyz on flickr",
+    "license": "CC BY-SA 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Fish_flavoured_sliced_pork_from_Melbourne.jpg"
+  }
+}

@@ -21,7 +21,17 @@ export default async function DishPage({ params, searchParams }: PageProps<"/d/[
   return (
     <div className="flex flex-col gap-6">
       <header>
-        <h1 className="text-3xl font-semibold">{dish.name}</h1>
+        {dish.hero_photo_path && (
+          <figure className="mb-4">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={dish.hero_photo_path} alt={dish.name} className="aspect-[16/9] w-full rounded-lg object-cover" />
+            {dish.hero_photo_credit && <figcaption className="mt-1 text-xs text-muted">{dish.hero_photo_credit}</figcaption>}
+          </figure>
+        )}
+        <h1 className="text-3xl font-semibold">
+          {dish.name}
+          {dish.local_name && <span className="ml-3 text-xl font-normal text-muted">{dish.local_name}</span>}
+        </h1>
         <p className="text-muted">{dish.description}</p>
         <div className="mt-3 flex gap-3 text-sm">
           <Link href={`/d/${slug}/tree`} className="link">{t.familyTree}</Link>

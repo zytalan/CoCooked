@@ -7,6 +7,7 @@
 import type { Db } from "@/lib/db";
 import { addCookLog, loadAliasIndex, publishRecipe, resolveLines } from "@/lib/write";
 import { seedIngredients } from "./ingredients";
+import { photoCredit, worldDishes, worldPhotos } from "./world";
 
 const users = [
   { username: "alan", display: "Alan", role: "admin" },
@@ -298,6 +299,32 @@ export async function seedDemo(db: Db) {
       publishedAt: daysAgo(r.daysAgo),
     });
     recipeId.set(r.key, id);
+  }
+
+  // World starter set: 60 dishes, one untested starter recipe each, no cook logs.
+  for (const [i, w] of worldDishes.entries()) {
+    const photo = worldPhotos[w.slug];
+    const [{ id }] = await db.query<{ id: string }>(
+      `insert into dishes (slug, name, local_name, country, description, category, hero_photo_path, hero_photo_credit, created_by)
+       values ($1,$2,$3,$4,$5,$6,$7,$8,$9) returning id`,
+      [w.slug, w.name, w.local_name ?? null, w.country, w.description, w.category,
+       photo ? `/dishes/${w.slug}.jpg` : null, photo ? photoCredit(photo) : null, userId.get("alan")],
+    );
+    await publishRecipe(db, {
+      dishId: id,
+      parentId: null,
+      authorId: userId.get("alan")!,
+      title: w.recipe.title,
+      summary: w.recipe.summary,
+      servings: w.recipe.servings,
+      totalMinutes: w.recipe.minutes,
+      difficulty: w.recipe.difficulty,
+      steps: w.recipe.steps,
+      tags: w.recipe.tags,
+      sourceNote: "CoCooked starter recipe: written from common home practice, not yet cook-tested",
+      lines: resolveLines(w.recipe.ingredients, aliases),
+      publishedAt: daysAgo(2 + (i % 20)),
+    });
   }
 
   for (const [key, user, rating, tags, d] of logs) {
