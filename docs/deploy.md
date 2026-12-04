@@ -59,9 +59,9 @@ Supabase's Table Editor.
 
 ## 3. First sign-in
 
-1. Open the site, enter `ADMIN_EMAIL`, click the link in the email. You're
+1. Open the site and click **Sign in**, enter `ADMIN_EMAIL`, click the link in the email. You're
    signed in as Alan (admin) and own the 60 starter dishes.
-2. Send cooks `https://<site>/join/<INVITE_CODE>`. They sign in with email,
+2. Anyone can browse without an account. To cook, fork or edit, people need to join: send cooks `https://<site>/join/<INVITE_CODE>`. They sign in with email,
    then pick a name and username.
 
 ## What gets seeded in production

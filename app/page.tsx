@@ -1,25 +1,23 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { EmailSignIn, SignInForm } from "@/components/auth-forms";
-import { authMode, currentIdentity, currentUser } from "@/lib/auth";
+import { currentIdentity, currentUser, requireUser } from "@/lib/auth";
+import { config } from "@/lib/config";
 import { listDishes } from "@/lib/queries";
 import { t } from "@/lib/strings";
 
 const COUNTRIES: Record<string, string> = { CN: "China", JP: "Japan", KR: "Korea", US: "USA", IT: "Italy", FR: "France" };
 
 export default async function Home({ searchParams }: PageProps<"/">) {
-  const user = await currentUser();
-  if (!user) {
-    if (await currentIdentity()) redirect("/welcome");
-    const { error } = await searchParams;
-    return <Landing error={error ? "Sign-in didn't work. The link may have expired; try again." : null} />;
-  }
+  const user = config.publicBrowsing ? await currentUser() : await requireUser();
+  // Signed in to Supabase but hasn't finished joining yet.
+  if (!user && (await currentIdentity())) redirect("/welcome");
 
-  const { country } = await searchParams;
+  const { country, error } = await searchParams;
   const all = await listDishes();
   const dishes = typeof country === "string" && COUNTRIES[country] ? all.filter((d) => d.country === country) : all;
   return (
     <div className="flex flex-col gap-6">
+      {!user && <Intro error={error ? "Sign-in didn't work. The link may have expired; try again." : null} />}
       <section>
         <h1 className="text-2xl font-semibold">Dishes</h1>
         <p className="text-muted">Pick a dish, compare its versions, cook one, then make it yours.</p>
@@ -59,26 +57,19 @@ export default async function Home({ searchParams }: PageProps<"/">) {
   );
 }
 
-function Landing({ error }: { error: string | null }) {
+function Intro({ error }: { error: string | null }) {
   return (
-    <div className="grid gap-8 sm:grid-cols-[1.4fr_1fr] sm:items-start">
-      <section className="flex flex-col gap-4">
-        <h1 className="text-3xl font-semibold leading-tight">{t.tagline}</h1>
-        <p className="text-muted">
-          Every dish on CoCooked is a family tree. Fork a recipe, change what you like, and let the
-          people who actually cook it decide which versions rise.
-        </p>
-        <p className="text-sm text-muted">CoCooked is invite-only while the founding cooks get started.</p>
-      </section>
-      <section className="card">
-        <h2 className="mb-3 font-medium">Sign in</h2>
-        {error && <p className="mb-3 text-sm text-accent">{error}</p>}
-        {authMode() === "supabase" ? (
-          <EmailSignIn google={process.env.NEXT_PUBLIC_AUTH_GOOGLE === "1"} />
-        ) : (
-          <SignInForm />
-        )}
-      </section>
-    </div>
+    <section className="card flex flex-col gap-2 bg-accent-soft">
+      <h2 className="text-xl font-semibold leading-tight">{t.tagline}</h2>
+      <p className="text-sm">
+        Every dish on CoCooked is a family tree. Browse and compare versions freely; sign in to log a
+        cook, fork a recipe or make your own version.
+      </p>
+      {error && <p className="text-sm text-accent">{error}</p>}
+      <p className="text-sm">
+        <Link href="/signin" className="link">Sign in</Link>
+        <span className="text-muted"> · joining is invite-only while the founding cooks get started</span>
+      </p>
+    </section>
   );
 }

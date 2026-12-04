@@ -4,7 +4,12 @@ import { currentUser } from "@/lib/auth";
 
 export async function UserMenu() {
   const user = await currentUser();
-  if (!user) return null;
+  if (!user)
+    return (
+      <Link href="/signin" className="btn-ghost px-3 py-1">
+        Sign in
+      </Link>
+    );
   return (
     <div className="flex items-center gap-3 text-sm">
       <Link href={`/u/${user.username}`} className="link">

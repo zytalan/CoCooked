@@ -91,11 +91,20 @@ export async function currentUser(): Promise<CurrentUser | null> {
   return u ?? (await claimOwnerProfile(identity));
 }
 
-export async function requireUser(): Promise<CurrentUser> {
+/** Only same-site paths, so ?next= can't send people to another site. */
+export function safeNext(next: unknown): string {
+  return typeof next === "string" && next.startsWith("/") && !next.startsWith("//") && !next.startsWith("/\\") ? next : "/";
+}
+
+/**
+ * For pages and actions that need an account. Browsing doesn't (public
+ * reading, see config.publicBrowsing); cooking, forking and editing do.
+ */
+export async function requireUser(next = "/"): Promise<CurrentUser> {
   const u = await currentUser();
   if (u) return u;
   if (await currentIdentity()) redirect("/welcome");
-  redirect("/");
+  redirect(`/signin?next=${encodeURIComponent(safeNext(next))}`);
 }
 
 export async function signOutEverywhere() {
@@ -105,3 +114,5 @@ export async function signOutEverywhere() {
 
 /** Invite code remembered between /join/[code] and finishing sign-up on /welcome. */
 export const INVITE_COOKIE = "cc_invite";
+/** Page to return to after Supabase sign-in. */
+export const NEXT_COOKIE = "cc_next";

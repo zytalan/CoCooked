@@ -10,7 +10,7 @@ import { t } from "@/lib/strings";
 const SORTS: SortMode[] = ["top", "newest", "forked"];
 
 export default async function DishPage({ params, searchParams }: PageProps<"/d/[slug]">) {
-  await requireUser();
+  if (!config.publicBrowsing) await requireUser();
   const { slug } = await params;
   const sp = await searchParams;
   const sort = SORTS.includes(sp.sort as SortMode) ? (sp.sort as SortMode) : "top";
