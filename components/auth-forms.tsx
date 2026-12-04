@@ -4,10 +4,11 @@ import { useActionState } from "react";
 import { completeProfile, joinWithInvite, sendMagicLink, signIn, signInWithGoogle } from "@/app/actions";
 
 /** Dev mode: username only. */
-export function SignInForm() {
+export function SignInForm({ next = "/" }: { next?: string }) {
   const [state, action, pending] = useActionState(signIn, null);
   return (
     <form action={action} className="flex flex-col gap-3">
+      <input type="hidden" name="next" value={next} />
       <div>
         <label className="label" htmlFor="username">Username</label>
         <input id="username" name="username" className="input" autoComplete="username" required />
@@ -20,7 +21,7 @@ export function SignInForm() {
 }
 
 /** Supabase mode: magic link by email, optional Google. `invite` is carried to /welcome. */
-export function EmailSignIn({ invite, google }: { invite?: string; google: boolean }) {
+export function EmailSignIn({ invite, next = "/", google }: { invite?: string; next?: string; google: boolean }) {
   const [state, action, pending] = useActionState(sendMagicLink, {});
   if (state.sentTo)
     return (
@@ -32,6 +33,7 @@ export function EmailSignIn({ invite, google }: { invite?: string; google: boole
     <div className="flex flex-col gap-3">
       <form action={action} className="flex flex-col gap-3">
         {invite && <input type="hidden" name="invite" value={invite} />}
+        <input type="hidden" name="next" value={next} />
         <div>
           <label className="label" htmlFor="email">Email</label>
           <input id="email" name="email" type="email" className="input" autoComplete="email" required />
@@ -42,6 +44,7 @@ export function EmailSignIn({ invite, google }: { invite?: string; google: boole
       {google && (
         <form action={signInWithGoogle}>
           {invite && <input type="hidden" name="invite" value={invite} />}
+          <input type="hidden" name="next" value={next} />
           <button className="btn-ghost w-full">Continue with Google</button>
         </form>
       )}

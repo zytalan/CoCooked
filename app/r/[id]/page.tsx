@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Differences, RecipeMeta, Stars, UserLink } from "@/components/ui";
-import { requireUser } from "@/lib/auth";
+import { currentUser, requireUser } from "@/lib/auth";
 import { config } from "@/lib/config";
 import { differencesLine } from "@/lib/diff";
 import { ancestry, descendants } from "@/lib/lineage";
@@ -12,11 +12,11 @@ import { t } from "@/lib/strings";
 import { getDb } from "@/lib/db";
 
 export default async function RecipePage({ params, searchParams }: PageProps<"/r/[id]">) {
-  const user = await requireUser();
+  const user = config.publicBrowsing ? await currentUser() : await requireUser();
   const { id } = await params;
   const sp = await searchParams;
   const recipe = await getRecipe(id);
-  if (!recipe || (recipe.status !== "published" && recipe.author_id !== user.id)) notFound();
+  if (!recipe || (recipe.status !== "published" && recipe.author_id !== user?.id)) notFound();
 
   const db = await getDb();
   const [{ slug }] = await db.query<{ slug: string }>("select slug from dishes where id = $1", [recipe.dish_id]);
@@ -84,13 +84,18 @@ export default async function RecipePage({ params, searchParams }: PageProps<"/r
         <div className="mt-2 flex flex-wrap gap-2">
           <Link href={`/r/${id}/cooked`} className="btn">{t.iCookedIt}</Link>
           <Link href={`/r/${id}/fork`} className="btn-ghost">{t.fork}</Link>
-          {recipe.author_id === user.id && config.allowRecipeEdits && (
+          {recipe.author_id === user?.id && config.allowRecipeEdits && (
             <Link href={`/r/${id}/edit`} className="btn-ghost">Edit</Link>
           )}
           <Link href={`/d/${dish.slug}/compare?ids=${id}${board.topId && board.topId !== id ? `&ids=${board.topId}` : ""}`} className="btn-ghost">
             {t.compare}
           </Link>
         </div>
+        {!user && (
+          <p className="text-xs text-muted">
+            <Link href={`/signin?next=/r/${id}`} className="link">Sign in</Link> to log a cook or fork this recipe.
+          </p>
+        )}
       </header>
 
       {warnings.length > 0 && (

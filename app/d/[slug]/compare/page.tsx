@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Stars } from "@/components/ui";
 import { requireUser } from "@/lib/auth";
+import { config } from "@/lib/config";
 import { formatLine } from "@/lib/ingredient-parser";
 import { getDish, getDishBoard, getRecipeLines } from "@/lib/queries";
 import { safetyWarnings } from "@/lib/safety";
@@ -10,7 +11,7 @@ import { t } from "@/lib/strings";
 const MAX = 4;
 
 export default async function ComparePage({ params, searchParams }: PageProps<"/d/[slug]/compare">) {
-  await requireUser();
+  if (!config.publicBrowsing) await requireUser();
   const { slug } = await params;
   const sp = await searchParams;
   const dish = await getDish(slug);

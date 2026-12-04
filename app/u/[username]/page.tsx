@@ -2,11 +2,12 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Stars } from "@/components/ui";
 import { requireUser } from "@/lib/auth";
+import { config } from "@/lib/config";
 import { getProfile } from "@/lib/queries";
 import { t } from "@/lib/strings";
 
 export default async function ProfilePage({ params }: PageProps<"/u/[username]">) {
-  await requireUser();
+  if (!config.publicBrowsing) await requireUser();
   const { username } = await params;
   const data = await getProfile(username);
   if (!data) notFound();

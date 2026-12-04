@@ -5,8 +5,8 @@ import { requireUser } from "@/lib/auth";
 import { getRecipe } from "@/lib/queries";
 
 export default async function CookedPage({ params }: PageProps<"/r/[id]/cooked">) {
-  await requireUser();
   const { id } = await params;
+  await requireUser(`/r/${id}/cooked`);
   const recipe = await getRecipe(id);
   if (!recipe || recipe.status !== "published") notFound();
   return (

@@ -3,7 +3,7 @@
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { authMode, currentIdentity, currentUser, devAuthAllowed, INVITE_COOKIE, requireUser, setDevSession, signOutEverywhere } from "@/lib/auth";
+import { authMode, currentIdentity, currentUser, devAuthAllowed, INVITE_COOKIE, NEXT_COOKIE, requireUser, safeNext, setDevSession, signOutEverywhere } from "@/lib/auth";
 import { config } from "@/lib/config";
 import { getDb, type Db } from "@/lib/db";
 import { computeDiff, type RecipeDiff } from "@/lib/diff";
@@ -49,7 +49,7 @@ export async function signIn(_: unknown, form: FormData) {
   const [p] = await db.query<{ id: string }>("select id from profiles where username = $1", [parsed.data]);
   if (!p) return { error: "No cook with that username. New here? You need an invite link." };
   await setDevSession(p.id);
-  redirect("/");
+  redirect(safeNext(form.get("next")));
 }
 
 export async function joinWithInvite(_: unknown, form: FormData) {
@@ -72,6 +72,15 @@ async function siteOrigin() {
   return h.get("origin") ?? `${proto}://${host}`;
 }
 
+/**
+ * Where to go after sign-in is kept in a cookie rather than the callback URL,
+ * so the callback URL stays exactly what's allow-listed in Supabase.
+ */
+async function callbackUrl(form: FormData) {
+  (await cookies()).set(NEXT_COOKIE, safeNext(form.get("next")), { httpOnly: true, sameSite: "lax", secure: true, path: "/", maxAge: 60 * 60 });
+  return `${await siteOrigin()}/auth/callback`;
+}
+
 async function rememberInvite(form: FormData) {
   const code = String(form.get("invite") ?? "").trim();
   if (code)
@@ -86,7 +95,7 @@ export async function sendMagicLink(_: unknown, form: FormData): Promise<{ error
   const supabase = await supabaseServer();
   const { error } = await supabase.auth.signInWithOtp({
     email: email.data,
-    options: { emailRedirectTo: `${await siteOrigin()}/auth/callback` },
+    options: { emailRedirectTo: await callbackUrl(form) },
   });
   if (error) return { error: error.message };
   return { sentTo: email.data };
@@ -98,7 +107,7 @@ export async function signInWithGoogle(form: FormData) {
   const supabase = await supabaseServer();
   const { data, error } = await supabase.auth.signInWithOAuth({
     provider: "google",
-    options: { redirectTo: `${await siteOrigin()}/auth/callback` },
+    options: { redirectTo: await callbackUrl(form) },
   });
   if (error || !data.url) redirect("/?error=google");
   redirect(data.url);

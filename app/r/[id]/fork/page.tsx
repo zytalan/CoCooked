@@ -6,8 +6,8 @@ import { editorDefaultsFor } from "@/lib/editor-defaults";
 import { getRecipe } from "@/lib/queries";
 
 export default async function ForkPage({ params }: PageProps<"/r/[id]/fork">) {
-  await requireUser();
   const { id } = await params;
+  await requireUser(`/r/${id}/fork`);
   const recipe = await getRecipe(id);
   if (!recipe || recipe.status !== "published") notFound();
   const defaults = await editorDefaultsFor(recipe);

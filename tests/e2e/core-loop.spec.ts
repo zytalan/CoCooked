@@ -64,3 +64,36 @@ test("sign-up needs a valid invite", async ({ page }) => {
   await page.goto("/join/not-a-code");
   await expect(page.getByText("This invite link isn't valid.")).toBeVisible();
 });
+
+test("visitors can browse without signing in; cooking asks them to sign in", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Dishes" })).toBeVisible();
+  await expect(page.getByRole("banner").getByRole("link", { name: "Sign in" })).toBeVisible();
+
+  await page.goto("/d/tiramisu");
+  await expect(page.getByRole("heading", { name: "Ranked by cooks" })).toBeVisible();
+  await page.goto("/d/tiramisu/tree");
+  await expect(page.getByRole("link", { name: "Matcha tiramisu" })).toBeVisible();
+  await page.goto("/d/tiramisu/compare");
+  await expect(page.getByRole("table")).toBeVisible();
+
+  await page.goto("/d/tiramisu");
+  await page.getByRole("link", { name: /Rum tiramisu, a bit less sweet/ }).first().click();
+  await expect(page.getByRole("heading", { name: "Ingredients" })).toBeVisible();
+  await expect(page.getByText("to log a cook or fork this recipe")).toBeVisible();
+
+  // Gated action → sign in → back where they were going.
+  await page.getByRole("link", { name: "I cooked it" }).click();
+  await expect(page.getByText("Sign in to log a cook.")).toBeVisible();
+  await page.getByLabel("Username").fill("mei");
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page.getByRole("heading", { name: "How did it go?" })).toBeVisible();
+});
+
+test("sign-in never redirects off-site", async ({ page }) => {
+  await page.goto("/signin?next=//evil.example");
+  await page.getByLabel("Username").fill("sam");
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page.getByRole("heading", { name: "Dishes" })).toBeVisible();
+  expect(new URL(page.url()).host).toBe("localhost:3100");
+});

@@ -7,8 +7,8 @@ import { editorDefaultsFor } from "@/lib/editor-defaults";
 import { getRecipe } from "@/lib/queries";
 
 export default async function EditPage({ params }: PageProps<"/r/[id]/edit">) {
-  const user = await requireUser();
   const { id } = await params;
+  const user = await requireUser(`/r/${id}/edit`);
   const recipe = await getRecipe(id);
   if (!recipe || recipe.status !== "published") notFound();
   if (recipe.author_id !== user.id || !config.allowRecipeEdits) redirect(`/r/${id}`);

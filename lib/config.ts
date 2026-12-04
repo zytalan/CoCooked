@@ -32,6 +32,13 @@ export const config = {
   /** D5: sign-up needs an invite code. */
   inviteOnly: true,
 
+  /**
+   * Anyone can read dishes, recipes, compare, trees and profiles without an
+   * account (Alan, 2026-12-04). Cooking, forking and editing need sign-in.
+   * This loosens the spec's D5, which had the whole site behind sign-in.
+   */
+  publicBrowsing: true,
+
   /** D7: authors may edit published recipes; each edit bumps `revision`. */
   allowRecipeEdits: true,
 
