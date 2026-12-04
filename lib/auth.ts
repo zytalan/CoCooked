@@ -1,6 +1,6 @@
 /**
  * Sign-in. Two modes:
- * - Supabase Auth (production): email magic link, optional Google. Used when
+ * - Supabase Auth (production): email + password or email magic link, optional Google. Used when
  *   NEXT_PUBLIC_SUPABASE_URL and a publishable/anon key are set.
  * - Dev sign-in (local only): username, HMAC-signed cookie.
  *   Refused on Vercel unless ALLOW_DEV_AUTH=1.
@@ -72,6 +72,9 @@ export async function currentIdentity(): Promise<Identity | null> {
 async function claimOwnerProfile(identity: Identity): Promise<CurrentUser | null> {
   const admin = process.env.ADMIN_EMAIL?.trim().toLowerCase();
   if (!admin || identity.email !== admin) return null;
+  // Password sign-ups can carry an email nobody has proven they own.
+  const { data } = await (await supabaseServer()).auth.getUser();
+  if (!data.user?.email_confirmed_at) return null;
   const db = await getDb();
   const [u] = await db.query<CurrentUser>(
     `update profiles set auth_user_id = $1

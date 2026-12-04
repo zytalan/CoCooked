@@ -20,11 +20,22 @@ Do the Supabase part first; you'll paste its values into Vercel.
    - Site URL: `https://<your-project>.vercel.app` (your domain later)
    - Redirect URLs: add `https://<your-project>.vercel.app/auth/callback`
      and `http://localhost:3000/auth/callback`
-5. **Email sending.** Supabase's built-in mailer only delivers to members of
-   your Supabase team, with a low hourly limit. That's fine for testing with
-   your own address. Before inviting the founding cooks, set up custom SMTP
-   (Authentication → Emails → SMTP Settings) with a provider such as Resend,
-   Brevo or Postmark.
+5. **Email sending.** People sign in with email + password, so email is only
+   sent to confirm a new account and for "Forgot your password?" links.
+   Supabase's built-in mailer still won't do for real use: it only delivers
+   to members of your Supabase team and only **2 emails per hour for the whole
+   project** (going over shows "email rate limit exceeded"). Set up custom
+   SMTP before inviting cooks. Without a domain, Gmail works:
+   - Google account → Security → 2-Step Verification on, then
+     https://myaccount.google.com/apppasswords → create an app password.
+   - Authentication → Emails → SMTP Settings → Enable custom SMTP. Host
+     `smtp.gmail.com`, port `587`, username and sender email = your Gmail
+     address, password = the 16-character app password, sender name `CoCooked`.
+   - Authentication → Rate Limits: custom SMTP starts at 30 emails/hour;
+     raise it (e.g. 100) if needed. Gmail allows about 500 a day.
+   With your own domain later, Resend, Brevo or Postmark deliver better.
+   Keep **Confirm email** on (Authentication → Sign In / Providers → Email):
+   it stops people signing up with an address that isn't theirs.
 6. *(Optional) Google sign-in.* Authentication → Sign In / Providers → Google,
    following Supabase's guide to create a Google OAuth client. Then set
    `NEXT_PUBLIC_AUTH_GOOGLE=1` in Vercel.

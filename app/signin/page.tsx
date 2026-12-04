@@ -23,7 +23,7 @@ export default async function SignInPage({ searchParams }: PageProps<"/signin">)
           <p className="mb-4 mt-1 text-sm text-muted">
             {config.inviteOnly
               ? "New here? Joining needs an invite link from a founding cook."
-              : "New here? Same button: we'll email you a link, then you pick a username."}
+              : "New here? Enter your email, pick a password and press Create account. We email you once to confirm."}
           </p>
           <EmailSignIn next={next} google={process.env.NEXT_PUBLIC_AUTH_GOOGLE === "1"} />
         </>

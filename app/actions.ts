@@ -95,17 +95,80 @@ async function rememberInvite(form: FormData) {
     (await cookies()).set(INVITE_COOKIE, code, { httpOnly: true, sameSite: "lax", secure: true, path: "/", maxAge: 60 * 60 * 24 });
 }
 
-export async function sendMagicLink(_: unknown, form: FormData): Promise<{ error?: string; sentTo?: string }> {
+export type EmailAuthState = { error?: string; sentTo?: string; confirm?: boolean };
+
+/** Supabase error codes → what to tell people. */
+function authErrorText(error: { code?: string; message: string }) {
+  switch (error.code) {
+    case "invalid_credentials":
+      return "Wrong email or password. Signed up with an email link? Use \u201cEmail me a sign-in link\u201d below once, then set a password on your Account page.";
+    case "email_not_confirmed":
+      return "Confirm your email first: open the link we sent you.";
+    case "over_email_send_rate_limit":
+      return "Too many emails sent just now. Try again in a little while, or sign in with your password.";
+    case "user_already_exists":
+    case "email_exists":
+      return "There's already an account with this email. Sign in instead.";
+    default:
+      return error.message;
+  }
+}
+
+const emailField = z.email("Enter a valid email address.");
+
+/** Email + password: the sign-in that doesn't send an email every time. */
+export async function passwordAuth(_: unknown, form: FormData): Promise<EmailAuthState> {
   if (authMode() !== "supabase") return { error: "Email sign-in isn't configured." };
-  const email = z.email().safeParse(String(form.get("email") ?? "").trim());
-  if (!email.success) return { error: "Enter a valid email address." };
+  const signUp = form.get("intent") === "signup";
+  const parsed = z
+    .object({
+      email: emailField,
+      password: signUp
+        ? z.string().min(8, "Pick a password of at least 8 characters.").max(72)
+        : z.string().min(1, "Enter your password."),
+    })
+    .safeParse({ email: String(form.get("email") ?? "").trim().toLowerCase(), password: String(form.get("password") ?? "") });
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
+  await rememberInvite(form);
+  const supabase = await supabaseServer();
+  if (signUp) {
+    const { data, error } = await supabase.auth.signUp({ ...parsed.data, options: { emailRedirectTo: await callbackUrl(form) } });
+    if (error) return { error: authErrorText(error) };
+    // Supabase answers a sign-up for an existing email with an empty user, not an error.
+    if (data.user && data.user.identities?.length === 0) return { error: authErrorText({ code: "user_already_exists", message: "" }) };
+    if (!data.session) return { sentTo: parsed.data.email, confirm: true };
+  } else {
+    const { error } = await supabase.auth.signInWithPassword(parsed.data);
+    if (error) return { error: authErrorText(error) };
+  }
+  // /signin sends people on: to `next`, or to /welcome to pick a username first.
+  redirect(`/signin?next=${encodeURIComponent(safeNext(form.get("next")))}`);
+}
+
+/** Account page: set or change the password (people who joined by email link have none). */
+export async function setPassword(_: unknown, form: FormData): Promise<{ error?: string; ok?: boolean }> {
+  await requireUser("/account");
+  if (authMode() !== "supabase") return { error: "Passwords are only used on the live site." };
+  const password = String(form.get("password") ?? "");
+  if (password.length < 8) return { error: "Pick a password of at least 8 characters." };
+  if (password.length > 72) return { error: "That password is too long (72 characters at most)." };
+  if (password !== form.get("password_again")) return { error: "The two passwords don't match." };
+  const { error } = await (await supabaseServer()).auth.updateUser({ password });
+  if (error) return { error: error.code === "same_password" ? "That's already your password." : authErrorText(error) };
+  return { ok: true };
+}
+
+export async function sendMagicLink(_: unknown, form: FormData): Promise<EmailAuthState> {
+  if (authMode() !== "supabase") return { error: "Email sign-in isn't configured." };
+  const email = emailField.safeParse(String(form.get("email") ?? "").trim().toLowerCase());
+  if (!email.success) return { error: email.error.issues[0].message };
   await rememberInvite(form);
   const supabase = await supabaseServer();
   const { error } = await supabase.auth.signInWithOtp({
     email: email.data,
     options: { emailRedirectTo: await callbackUrl(form) },
   });
-  if (error) return { error: error.message };
+  if (error) return { error: authErrorText(error) };
   return { sentTo: email.data };
 }
 

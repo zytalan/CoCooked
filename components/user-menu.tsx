@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { signOut } from "@/app/actions";
-import { currentUser } from "@/lib/auth";
+import { authMode, currentUser } from "@/lib/auth";
 
 export async function UserMenu() {
   const user = await currentUser();
@@ -15,6 +15,11 @@ export async function UserMenu() {
       <Link href={`/u/${user.username}`} className="link">
         {user.display_name}
       </Link>
+      {authMode() === "supabase" && (
+        <Link href="/account" className="text-muted hover:text-foreground">
+          Account
+        </Link>
+      )}
       <form action={signOut}>
         <button className="text-muted hover:text-foreground">Sign out</button>
       </form>

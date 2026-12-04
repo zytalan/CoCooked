@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
-import { completeProfile, joinWithInvite, sendMagicLink, signIn, signInWithGoogle } from "@/app/actions";
+import { completeProfile, joinWithInvite, passwordAuth, sendMagicLink, setPassword, signIn, signInWithGoogle } from "@/app/actions";
 
 /** Dev mode: username only. */
 export function SignInForm({ next = "/" }: { next?: string }) {
@@ -20,13 +20,17 @@ export function SignInForm({ next = "/" }: { next?: string }) {
   );
 }
 
-/** Supabase mode: magic link by email, optional Google. `invite` is carried to /welcome. */
+/**
+ * Supabase mode: email + password (no email sent per sign-in), with an email
+ * link as the fallback for forgotten or never-set passwords, and optional Google.
+ * `invite` is carried to /welcome.
+ */
 export function EmailSignIn({ invite, next = "/", google }: { invite?: string; next?: string; google: boolean }) {
-  const [state, action, pending] = useActionState(sendMagicLink, {});
+  const [state, action, pending] = useActionState(passwordAuth, {});
   if (state.sentTo)
     return (
       <p className="text-sm">
-        Check <strong>{state.sentTo}</strong> for a sign-in link. You can close this tab.
+        Almost there: open the link we sent to <strong>{state.sentTo}</strong> to confirm your email. You can close this tab.
       </p>
     );
   return (
@@ -38,8 +42,15 @@ export function EmailSignIn({ invite, next = "/", google }: { invite?: string; n
           <label className="label" htmlFor="email">Email</label>
           <input id="email" name="email" type="email" className="input" autoComplete="email" required />
         </div>
+        <div>
+          <label className="label" htmlFor="password">Password</label>
+          <input id="password" name="password" type="password" className="input" autoComplete="current-password" required />
+        </div>
         {state.error && <p className="text-sm text-accent">{state.error}</p>}
-        <button className="btn" disabled={pending}>Email me a sign-in link</button>
+        <div className="flex gap-2">
+          <button className="btn flex-1" name="intent" value="signin" disabled={pending}>Sign in</button>
+          <button className="btn-ghost flex-1" name="intent" value="signup" disabled={pending}>Create account</button>
+        </div>
       </form>
       {google && (
         <form action={signInWithGoogle}>
@@ -48,7 +59,53 @@ export function EmailSignIn({ invite, next = "/", google }: { invite?: string; n
           <button className="btn-ghost w-full">Continue with Google</button>
         </form>
       )}
+      <details className="text-sm">
+        <summary className="cursor-pointer text-muted">Forgot your password, or never set one?</summary>
+        <div className="mt-3"><MagicLinkForm invite={invite} next={next} /></div>
+      </details>
     </div>
+  );
+}
+
+function MagicLinkForm({ invite, next }: { invite?: string; next: string }) {
+  const [state, action, pending] = useActionState(sendMagicLink, {});
+  if (state.sentTo)
+    return (
+      <p>
+        Check <strong>{state.sentTo}</strong> for a sign-in link. Once you&apos;re in, set a password on your Account page.
+      </p>
+    );
+  return (
+    <form action={action} className="flex flex-col gap-3">
+      {invite && <input type="hidden" name="invite" value={invite} />}
+      <input type="hidden" name="next" value={next} />
+      <div>
+        <label className="label" htmlFor="link_email">Email</label>
+        <input id="link_email" name="email" type="email" className="input" autoComplete="email" required />
+      </div>
+      {state.error && <p className="text-accent">{state.error}</p>}
+      <button className="btn-ghost" disabled={pending}>Email me a sign-in link</button>
+    </form>
+  );
+}
+
+/** Account page: set or change the password. */
+export function SetPasswordForm() {
+  const [state, action, pending] = useActionState(setPassword, {});
+  return (
+    <form action={action} className="flex flex-col gap-3">
+      <div>
+        <label className="label" htmlFor="new_password">New password</label>
+        <input id="new_password" name="password" type="password" className="input" autoComplete="new-password" minLength={8} required />
+      </div>
+      <div>
+        <label className="label" htmlFor="new_password_again">Type it again</label>
+        <input id="new_password_again" name="password_again" type="password" className="input" autoComplete="new-password" minLength={8} required />
+      </div>
+      {state.error && <p className="text-sm text-accent">{state.error}</p>}
+      {state.ok && <p className="text-sm">Password saved. Next time, sign in with your email and this password.</p>}
+      <button className="btn" disabled={pending}>Save password</button>
+    </form>
   );
 }
 
