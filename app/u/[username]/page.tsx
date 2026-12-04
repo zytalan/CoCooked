@@ -1,0 +1,49 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { Stars } from "@/components/ui";
+import { requireUser } from "@/lib/auth";
+import { getProfile } from "@/lib/queries";
+import { t } from "@/lib/strings";
+
+export default async function ProfilePage({ params }: PageProps<"/u/[username]">) {
+  await requireUser();
+  const { username } = await params;
+  const data = await getProfile(username);
+  if (!data) notFound();
+  const { profile, recipes, logs, credit } = data;
+  return (
+    <div className="flex flex-col gap-6">
+      <header>
+        <h1 className="text-2xl font-semibold">{profile.display_name}</h1>
+        <p className="text-sm text-muted">@{profile.username}</p>
+        {profile.bio && <p className="mt-2">{profile.bio}</p>}
+        <p className="mt-3 text-sm">
+          Their versions inspired <strong>{t.forks(credit.forks_inspired)}</strong> and{" "}
+          <strong>{t.cooks(credit.cooks_inspired)}</strong> on those forks.
+        </p>
+      </header>
+      <section>
+        <h2 className="mb-2 text-lg font-medium">Versions ({recipes.length})</h2>
+        <ul className="flex flex-col gap-1 text-sm">
+          {recipes.map((r) => (
+            <li key={r.id}>
+              <Link href={`/r/${r.id}`} className="link">{r.title}</Link>
+              <span className="text-muted"> · {r.dish_name}{r.parent_id ? " · fork" : ""}</span>
+            </li>
+          ))}
+        </ul>
+      </section>
+      <section>
+        <h2 className="mb-2 text-lg font-medium">Cooked ({logs.length})</h2>
+        <ul className="flex flex-col gap-1 text-sm">
+          {logs.map((l) => (
+            <li key={l.id}>
+              <Stars value={l.rating} /> <Link href={`/r/${l.recipe_id}`} className="link">{l.title}</Link>
+              <span className="text-muted"> · {l.cooked_on}</span>
+            </li>
+          ))}
+        </ul>
+      </section>
+    </div>
+  );
+}

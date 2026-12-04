@@ -1,0 +1,149 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { Differences, RecipeMeta, Stars, UserLink } from "@/components/ui";
+import { requireUser } from "@/lib/auth";
+import { config } from "@/lib/config";
+import { differencesLine } from "@/lib/diff";
+import { ancestry, descendants } from "@/lib/lineage";
+import { formatLine } from "@/lib/ingredient-parser";
+import { getCookLogs, getDish, getDishBoard, getDishRecipesBrief, getRecipe, getRecipeLines, getStoredDiff } from "@/lib/queries";
+import { safetyWarnings } from "@/lib/safety";
+import { t } from "@/lib/strings";
+import { getDb } from "@/lib/db";
+
+export default async function RecipePage({ params, searchParams }: PageProps<"/r/[id]">) {
+  const user = await requireUser();
+  const { id } = await params;
+  const sp = await searchParams;
+  const recipe = await getRecipe(id);
+  if (!recipe || (recipe.status !== "published" && recipe.author_id !== user.id)) notFound();
+
+  const db = await getDb();
+  const [{ slug }] = await db.query<{ slug: string }>("select slug from dishes where id = $1", [recipe.dish_id]);
+  const dish = (await getDish(slug))!;
+  const [lines, logs, family, board, storedDiff] = await Promise.all([
+    getRecipeLines(id),
+    getCookLogs(id),
+    getDishRecipesBrief(dish.id),
+    getDishBoard(dish),
+    getStoredDiff(id),
+  ]);
+  const byId = new Map(family.map((r) => [r.id, r]));
+  const parents = ancestry(id, byId);
+  const forks = descendants(id, family);
+  const stats = board.stats.get(id);
+  const meta = new Map(lines.filter((l) => l.ingredient_id).map((l) => [l.ingredient_id!, { flags: l.flags ?? [], category: "" }]));
+  const vsParent = storedDiff ? differencesLine(storedDiff, meta, 5) : [];
+  const warnings = safetyWarnings(lines.map((l) => l.flags ?? []), recipe.tags);
+  const olderRevisionLogs = logs.filter((l) => l.recipe_revision < recipe.revision).length;
+
+  return (
+    <article className="flex flex-col gap-6">
+      <nav className="text-sm text-muted">
+        <Link href={`/d/${dish.slug}`} className="link">{dish.name}</Link>
+        {parents.map((p) => (
+          <span key={p.id}> › <Link href={`/r/${p.id}`} className="link">{p.title}</Link></span>
+        ))}
+      </nav>
+
+      {sp.logged && <p className="card border-good text-good">Cook logged. Thanks — this is what ranks versions.</p>}
+
+      <header className="flex flex-col gap-2">
+        <h1 className="text-3xl font-semibold">{recipe.title}</h1>
+        <p className="text-sm text-muted">
+          by <UserLink username={recipe.author_username} name={recipe.author_name} />
+          {recipe.revision > 1 && <> · revision {recipe.revision}</>}
+          {" · "}
+          <a href={config.recipeLicence.url} className="link" rel="license">{config.recipeLicence.label}</a>
+        </p>
+        {recipe.summary && <p>{recipe.summary}</p>}
+        <RecipeMeta servings={recipe.servings} minutes={recipe.total_minutes} difficulty={recipe.difficulty} />
+        <div className="flex flex-wrap items-center gap-3 text-sm">
+          <Stars value={stats?.avg ?? null} />
+          <span className="text-muted">
+            {t.cooks(stats?.cookCount ?? 0)}
+            {stats?.score != null ? ` · score ${stats.score.toFixed(2)}` : ` · ${t.needsCooks.toLowerCase()}`}
+            {" · "}{t.forks(forks.length)} descend from this
+          </span>
+        </div>
+        {recipe.tags.length > 0 && (
+          <div className="flex flex-wrap gap-1">{recipe.tags.map((tag) => <span key={tag} className="chip">{tag}</span>)}</div>
+        )}
+        {vsParent.length > 0 && (
+          <div className="text-sm">
+            <span className="text-muted">Changes from {parents.at(-1)?.title}: </span>
+            <Differences items={vsParent} />
+          </div>
+        )}
+        {board.topId && board.topId !== id && board.differences.get(id)?.length ? (
+          <div className="text-sm">
+            <span className="text-muted">Vs the top version: </span>
+            <Differences items={board.differences.get(id)} />
+          </div>
+        ) : null}
+        <div className="mt-2 flex flex-wrap gap-2">
+          <Link href={`/r/${id}/cooked`} className="btn">{t.iCookedIt}</Link>
+          <Link href={`/r/${id}/fork`} className="btn-ghost">{t.fork}</Link>
+          {recipe.author_id === user.id && config.allowRecipeEdits && (
+            <Link href={`/r/${id}/edit`} className="btn-ghost">Edit</Link>
+          )}
+          <Link href={`/d/${dish.slug}/compare?ids=${id}${board.topId && board.topId !== id ? `&ids=${board.topId}` : ""}`} className="btn-ghost">
+            {t.compare}
+          </Link>
+        </div>
+      </header>
+
+      {warnings.length > 0 && (
+        <aside className="rounded-xl bg-warn-bg p-4 text-sm text-warn-fg">
+          <ul className="flex flex-col gap-1">{warnings.map((w) => <li key={w}>⚠ {w}</li>)}</ul>
+        </aside>
+      )}
+
+      <div className="grid gap-6 sm:grid-cols-[1fr_1.4fr]">
+        <section>
+          <h2 className="mb-2 text-lg font-medium">Ingredients</h2>
+          <ul className="flex flex-col gap-1 text-sm">
+            {lines.map((l) => (
+              <li key={l.position}>
+                {formatLine({ quantity: l.quantity, unit: l.unit, name: l.name ?? l.original_text, prepNote: l.prep_note, isOptional: l.is_optional })}
+              </li>
+            ))}
+          </ul>
+        </section>
+        <section>
+          <h2 className="mb-2 text-lg font-medium">Steps</h2>
+          <ol className="flex list-decimal flex-col gap-2 pl-5 text-sm">
+            {recipe.steps.map((s) => <li key={s.n}>{s.text}</li>)}
+          </ol>
+        </section>
+      </div>
+
+      {recipe.source_note && <p className="text-xs text-muted">Note: {recipe.source_note}</p>}
+
+      <section>
+        <h2 className="mb-2 text-lg font-medium">Cook logs</h2>
+        {olderRevisionLogs > 0 && (
+          <p className="mb-2 text-sm text-muted">{t.cooks(olderRevisionLogs)} rated an earlier revision.</p>
+        )}
+        {logs.length === 0 && <p className="text-sm text-muted">Nobody has logged a cook yet. Be the first.</p>}
+        <ul className="flex flex-col gap-2">
+          {logs.map((l) => (
+            <li key={l.id} className="card text-sm">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span>
+                  <UserLink username={l.username} name={l.display_name} /> <Stars value={l.rating} />
+                  {l.user_id === recipe.author_id && <span className="ml-2 text-xs text-muted">(author, not counted)</span>}
+                </span>
+                <span className="text-xs text-muted">{l.cooked_on}</span>
+              </div>
+              {l.tags.length > 0 && (
+                <div className="mt-1 flex flex-wrap gap-1">{l.tags.map((tag) => <span key={tag} className="chip">{t.tag[tag] ?? tag}</span>)}</div>
+              )}
+              {l.changes_text && <p className="mt-1">Changed: {l.changes_text}</p>}
+            </li>
+          ))}
+        </ul>
+      </section>
+    </article>
+  );
+}

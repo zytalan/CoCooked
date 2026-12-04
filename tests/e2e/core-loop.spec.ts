@@ -1,0 +1,66 @@
+import { expect, test } from "@playwright/test";
+
+test("join → browse dish → compare → log a cook → fork", async ({ page }) => {
+  // Join with the demo invite.
+  await page.goto("/join/founding-cooks");
+  await page.getByLabel("Your name").fill("Test Cook");
+  await page.getByLabel("Username").fill("test_cook");
+  await page.getByRole("button", { name: "Join" }).click();
+  await expect(page.getByRole("heading", { name: "Dishes" })).toBeVisible();
+
+  // Dish page: ranked list and needs-cooks list.
+  await page.getByRole("link", { name: /Tiramisu/ }).click();
+  await expect(page.getByRole("heading", { name: "Tiramisu", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Ranked by cooks" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Needs cooks" })).toBeVisible();
+  await expect(page.getByText("Top version", { exact: true })).toBeVisible();
+
+  // Compare two versions.
+  await page.getByLabel("Compare Classic tiramisu with Marsala").check();
+  await page.getByLabel("Compare Eggless tiramisu with whipped cream").check();
+  await page.getByRole("button", { name: "Compare selected" }).click();
+  await expect(page.getByRole("heading", { name: /Compare tiramisu versions/ })).toBeVisible();
+  await expect(page.getByRole("cell", { name: "heavy cream" })).toBeVisible();
+
+  // Recipe page → log a cook.
+  await page.getByRole("link", { name: "Eggless tiramisu with whipped cream" }).first().click();
+  await expect(page.getByText("2 cooks")).toBeVisible();
+  await page.getByRole("link", { name: "I cooked it" }).click();
+  await page.getByLabel("4 stars").check({ force: true });
+  await page.getByRole("checkbox", { name: "would cook again" }).check({ force: true });
+  await page.getByLabel("What did you change?").fill("Added a pinch of salt to the cream.");
+  await page.getByRole("button", { name: "Log my cook" }).click();
+  await expect(page.getByText("Cook logged.")).toBeVisible();
+  await expect(page.getByText("Added a pinch of salt to the cream.")).toBeVisible();
+
+  // Third cook moves it out of "Needs cooks" and into the ranked list.
+  await page.getByRole("link", { name: "Tiramisu" }).first().click();
+  const ranked = page.locator("ol");
+  await expect(ranked.getByRole("link", { name: /Eggless tiramisu with whipped cream/ })).toBeVisible();
+  await page.getByRole("link", { name: /Eggless tiramisu with whipped cream/ }).first().click();
+
+  // Fork it.
+  await page.getByRole("link", { name: "Fork this version" }).click();
+  await page.getByLabel("Title").fill("Eggless tiramisu with rum");
+  await page.getByLabel("What's different about it?").fill("A splash of rum for grown-ups.");
+  const ing = page.getByLabel("Ingredients, one per line");
+  await ing.fill((await ing.inputValue()) + "\n30 ml dark rum");
+  await page.getByRole("button", { name: "Preview changes" }).click();
+  await expect(page.getByText("+ dark rum")).toBeVisible();
+  await page.getByRole("button", { name: "Publish fork" }).click();
+
+  await expect(page.getByRole("heading", { name: "Eggless tiramisu with rum" })).toBeVisible();
+  await expect(page.getByText("uses dark rum").first()).toBeVisible();
+  await expect(page.getByText("⚠ Contains alcohol.")).toBeVisible();
+  await expect(page.getByRole("navigation").getByRole("link", { name: "Eggless tiramisu with whipped cream" })).toBeVisible();
+
+  // It shows up in the family tree.
+  await page.getByRole("link", { name: "Tiramisu" }).first().click();
+  await page.getByRole("link", { name: "Family tree" }).click();
+  await expect(page.getByRole("link", { name: "Eggless tiramisu with rum" })).toBeVisible();
+});
+
+test("sign-up needs a valid invite", async ({ page }) => {
+  await page.goto("/join/not-a-code");
+  await expect(page.getByText("This invite link isn't valid.")).toBeVisible();
+});
