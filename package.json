@@ -10,10 +10,14 @@
     "test": "vitest run",
     "test:e2e": "next build && playwright test",
     "typecheck": "next typegen && tsc --noEmit",
-    "db:reset": "rm -rf .data/pglite"
+    "db:reset": "rm -rf .data/pglite",
+    "db:setup": "tsx scripts/db-setup.ts",
+    "vercel-build": "npm run db:setup && next build"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.6.1",
+    "@supabase/ssr": "^0.12.7",
+    "@supabase/supabase-js": "^2.120.0",
     "next": "16.5.0",
     "pg": "^8.23.1",
     "react": "19.3.1",

@@ -1,0 +1,89 @@
+# Deploying CoCooked (Vercel + Supabase)
+
+Vercel runs the app. Supabase provides Postgres (data) and Auth (sign-in).
+The embedded database used in local dev can't run on Vercel: its filesystem is
+read-only apart from a temporary folder that is wiped between requests.
+
+Do the Supabase part first; you'll paste its values into Vercel.
+
+## 1. Supabase
+
+1. Create a project at https://supabase.com/dashboard. Pick the region closest
+   to your Vercel functions (Vercel's default is Washington, D.C. `iad1`, so
+   **East US (North Virginia)**). Save the database password.
+2. **Database connection string.** Click **Connect** at the top of the project.
+   Copy the **Transaction pooler** URI (port `6543`) and put your password in
+   place of `[YOUR-PASSWORD]`. This is `DATABASE_URL`.
+3. **API keys.** Project Settings → API Keys. Copy the **Project URL** and the
+   **publishable key** (`sb_publishable_…`; the legacy `anon` key also works).
+4. **Auth redirect URLs.** Authentication → URL Configuration:
+   - Site URL: `https://<your-project>.vercel.app` (your domain later)
+   - Redirect URLs: add `https://<your-project>.vercel.app/auth/callback`
+     and `http://localhost:3000/auth/callback`
+5. **Email sending.** Supabase's built-in mailer only delivers to members of
+   your Supabase team, with a low hourly limit. That's fine for testing with
+   your own address. Before inviting the founding cooks, set up custom SMTP
+   (Authentication → Emails → SMTP Settings) with a provider such as Resend,
+   Brevo or Postmark.
+6. *(Optional) Google sign-in.* Authentication → Sign In / Providers → Google,
+   following Supabase's guide to create a Google OAuth client. Then set
+   `NEXT_PUBLIC_AUTH_GOOGLE=1` in Vercel.
+
+You don't need to run any SQL by hand. Tables are created on deploy.
+
+## 2. Vercel
+
+1. Import the GitHub repo. Framework preset: Next.js. Leave the build command
+   as is: Vercel runs the `vercel-build` script, which applies the migrations
+   and, on an empty database, the seed, then builds.
+2. Environment variables (Project Settings → Environment Variables, for
+   Production and Preview):
+
+| Name | Value | Needed |
+|---|---|---|
+| `DATABASE_URL` | Transaction pooler URI from step 1.2 | yes |
+| `NEXT_PUBLIC_SUPABASE_URL` | Project URL from step 1.3 | yes |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | publishable (or anon) key from step 1.3 | yes |
+| `ADMIN_EMAIL` | the email you'll sign in with; claims the seeded `alan` admin profile that owns the starter recipes | yes |
+| `INVITE_CODE` | the founding-cook invite code, e.g. a few random words. Your invite link is `https://<site>/join/<INVITE_CODE>` | recommended (otherwise a random code is generated and printed in the build log) |
+| `NEXT_PUBLIC_AUTH_GOOGLE` | `1` to show "Continue with Google" | optional |
+| `NEXT_PUBLIC_SITE_URL` | `https://your-domain` once you have a custom domain | optional |
+| `DATABASE_CA_CERT` | Supabase's CA certificate (Database Settings → SSL) for full TLS verification | optional |
+
+3. Deploy. In the build log you should see `db:setup: applied 0001_core.sql`
+   … `seeded` … `done`. Later deploys only apply new migrations.
+
+`INVITE_CODE` and the seed are only used on the first deploy, when the
+database is empty. To change the invite later, edit the `invites` table in
+Supabase's Table Editor.
+
+## 3. First sign-in
+
+1. Open the site, enter `ADMIN_EMAIL`, click the link in the email. You're
+   signed in as Alan (admin) and own the 60 starter dishes.
+2. Send cooks `https://<site>/join/<INVITE_CODE>`. They sign in with email,
+   then pick a name and username.
+
+## What gets seeded in production
+
+`SEED_DEMO` defaults to `starter` when `DATABASE_URL` is set: the ingredient
+list, one invite, your admin profile, the world starter dishes and the dessert
+dishes, all recipes authored by you, **no fake cooks and no cook logs**. Every
+recipe starts under "Needs cooks". (`full` adds the placeholder cooks and logs
+used in local dev; `none` seeds nothing.)
+
+## Custom domain
+
+Optional. Vercel → Project → Settings → Domains → add the domain and follow
+the DNS instructions. Then update the Supabase Site URL and Redirect URLs,
+and set `NEXT_PUBLIC_SITE_URL`.
+
+## Security notes
+
+- The app connects to Postgres directly with `DATABASE_URL`. Row-level
+  security is switched on for every table with no policies, so Supabase's
+  public Data API (which anyone with the publishable key can call) returns
+  nothing. Keep `DATABASE_URL` secret.
+- Dev sign-in (username only) is off whenever Supabase is configured, and
+  refused on Vercel regardless unless `ALLOW_DEV_AUTH=1`. Don't set that in
+  production.

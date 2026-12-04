@@ -1,59 +1,124 @@
 "use server";
 
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { clearSession, requireUser, setSession } from "@/lib/auth";
+import { authMode, currentIdentity, currentUser, devAuthAllowed, INVITE_COOKIE, requireUser, setDevSession, signOutEverywhere } from "@/lib/auth";
 import { config } from "@/lib/config";
-import { getDb } from "@/lib/db";
+import { getDb, type Db } from "@/lib/db";
 import { computeDiff, type RecipeDiff } from "@/lib/diff";
+import { supabaseServer } from "@/lib/supabase";
 import { addCookLog, diffLinesFor, loadAliasIndex, publishRecipe, resolveLines, updateRecipe, type ResolvedLine } from "@/lib/write";
 
-const username = z.string().trim().toLowerCase().regex(/^[a-z0-9_]{3,24}$/, "3–24 letters, numbers or _");
+const username = z.string().trim().toLowerCase().regex(/^[a-z0-9_]{3,24}$/, "Username: 3–24 letters, numbers or _");
+
+const profileForm = z.object({
+  code: z.string().trim().min(1, "Enter your invite code"),
+  username,
+  display_name: z.string().trim().min(1, "Add a display name").max(60),
+});
+
+/** Check the invite and create the profile. Returns the new profile id or an error. */
+async function createProfile(db: Db, form: z.infer<typeof profileForm>, authUserId: string | null) {
+  return db.transaction(async (tx) => {
+    const [inv] = await tx.query<{ id: string; max_uses: number | null; uses: number; expires_at: string | null }>(
+      "select id, max_uses, uses, expires_at from invites where code = $1 for update",
+      [form.code],
+    );
+    if (!inv) return { error: "That invite code isn't valid." };
+    if (inv.expires_at && new Date(inv.expires_at) < new Date()) return { error: "This invite has expired." };
+    if (inv.max_uses != null && inv.uses >= inv.max_uses) return { error: "This invite is used up." };
+    const [taken] = await tx.query("select 1 from profiles where username = $1", [form.username]);
+    if (taken) return { error: "That username is taken." };
+    const [{ id }] = await tx.query<{ id: string }>(
+      "insert into profiles (username, display_name, invited_via, auth_user_id) values ($1,$2,$3,$4) returning id",
+      [form.username, form.display_name, inv.id, authUserId],
+    );
+    await tx.query("update invites set uses = uses + 1 where id = $1", [inv.id]);
+    return { id };
+  });
+}
+
+// ---------- dev sign-in (local only) ----------
 
 export async function signIn(_: unknown, form: FormData) {
+  if (!devAuthAllowed()) return { error: "Dev sign-in is off here." };
   const parsed = username.safeParse(form.get("username"));
   if (!parsed.success) return { error: "Enter your username." };
   const db = await getDb();
   const [p] = await db.query<{ id: string }>("select id from profiles where username = $1", [parsed.data]);
   if (!p) return { error: "No cook with that username. New here? You need an invite link." };
-  await setSession(p.id);
+  await setDevSession(p.id);
   redirect("/");
 }
 
 export async function joinWithInvite(_: unknown, form: FormData) {
-  const schema = z.object({
-    code: z.string().min(1),
-    username,
-    display_name: z.string().trim().min(1, "Add a display name").max(60),
-  });
-  const parsed = schema.safeParse(Object.fromEntries(form));
+  if (!devAuthAllowed()) return { error: "Dev sign-in is off here." };
+  const parsed = profileForm.safeParse(Object.fromEntries(form));
   if (!parsed.success) return { error: parsed.error.issues[0].message };
-  const { code, username: u, display_name } = parsed.data;
-  const db = await getDb();
-  const result = await db.transaction(async (tx) => {
-    const [inv] = await tx.query<{ id: string; max_uses: number | null; uses: number; expires_at: string | null }>(
-      "select id, max_uses, uses, expires_at from invites where code = $1 for update",
-      [code],
-    );
-    if (!inv) return { error: "This invite link isn't valid." };
-    if (inv.expires_at && new Date(inv.expires_at) < new Date()) return { error: "This invite link has expired." };
-    if (inv.max_uses != null && inv.uses >= inv.max_uses) return { error: "This invite link is used up." };
-    const [taken] = await tx.query("select 1 from profiles where username = $1", [u]);
-    if (taken) return { error: "That username is taken." };
-    const [{ id }] = await tx.query<{ id: string }>(
-      "insert into profiles (username, display_name, invited_via) values ($1,$2,$3) returning id",
-      [u, display_name, inv.id],
-    );
-    await tx.query("update invites set uses = uses + 1 where id = $1", [inv.id]);
-    return { id };
-  });
+  const result = await createProfile(await getDb(), parsed.data, null);
   if ("error" in result) return result;
-  await setSession(result.id);
+  await setDevSession(result.id!);
+  redirect("/");
+}
+
+// ---------- Supabase Auth ----------
+
+async function siteOrigin() {
+  if (process.env.NEXT_PUBLIC_SITE_URL) return process.env.NEXT_PUBLIC_SITE_URL.replace(/\/$/, "");
+  const h = await headers();
+  const host = h.get("x-forwarded-host") ?? h.get("host");
+  const proto = h.get("x-forwarded-proto") ?? "https";
+  return h.get("origin") ?? `${proto}://${host}`;
+}
+
+async function rememberInvite(form: FormData) {
+  const code = String(form.get("invite") ?? "").trim();
+  if (code)
+    (await cookies()).set(INVITE_COOKIE, code, { httpOnly: true, sameSite: "lax", secure: true, path: "/", maxAge: 60 * 60 * 24 });
+}
+
+export async function sendMagicLink(_: unknown, form: FormData): Promise<{ error?: string; sentTo?: string }> {
+  if (authMode() !== "supabase") return { error: "Email sign-in isn't configured." };
+  const email = z.email().safeParse(String(form.get("email") ?? "").trim());
+  if (!email.success) return { error: "Enter a valid email address." };
+  await rememberInvite(form);
+  const supabase = await supabaseServer();
+  const { error } = await supabase.auth.signInWithOtp({
+    email: email.data,
+    options: { emailRedirectTo: `${await siteOrigin()}/auth/callback` },
+  });
+  if (error) return { error: error.message };
+  return { sentTo: email.data };
+}
+
+export async function signInWithGoogle(form: FormData) {
+  if (authMode() !== "supabase") return;
+  await rememberInvite(form);
+  const supabase = await supabaseServer();
+  const { data, error } = await supabase.auth.signInWithOAuth({
+    provider: "google",
+    options: { redirectTo: `${await siteOrigin()}/auth/callback` },
+  });
+  if (error || !data.url) redirect("/?error=google");
+  redirect(data.url);
+}
+
+/** After the first Supabase sign-in: invite code + username → CoCooked profile. */
+export async function completeProfile(_: unknown, form: FormData) {
+  const identity = await currentIdentity();
+  if (!identity) redirect("/");
+  if (await currentUser()) redirect("/");
+  const parsed = profileForm.safeParse(Object.fromEntries(form));
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
+  const result = await createProfile(await getDb(), parsed.data, identity.authUserId);
+  if ("error" in result) return result;
+  (await cookies()).delete(INVITE_COOKIE);
   redirect("/");
 }
 
 export async function signOut() {
-  await clearSession();
+  await signOutEverywhere();
   redirect("/");
 }
 

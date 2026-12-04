@@ -1,6 +1,7 @@
 import Link from "next/link";
-import { SignInForm } from "@/components/auth-forms";
-import { currentUser } from "@/lib/auth";
+import { redirect } from "next/navigation";
+import { EmailSignIn, SignInForm } from "@/components/auth-forms";
+import { authMode, currentIdentity, currentUser } from "@/lib/auth";
 import { listDishes } from "@/lib/queries";
 import { t } from "@/lib/strings";
 
@@ -8,7 +9,11 @@ const COUNTRIES: Record<string, string> = { CN: "China", JP: "Japan", KR: "Korea
 
 export default async function Home({ searchParams }: PageProps<"/">) {
   const user = await currentUser();
-  if (!user) return <Landing />;
+  if (!user) {
+    if (await currentIdentity()) redirect("/welcome");
+    const { error } = await searchParams;
+    return <Landing error={error ? "Sign-in didn't work. The link may have expired; try again." : null} />;
+  }
 
   const { country } = await searchParams;
   const all = await listDishes();
@@ -54,7 +59,7 @@ export default async function Home({ searchParams }: PageProps<"/">) {
   );
 }
 
-function Landing() {
+function Landing({ error }: { error: string | null }) {
   return (
     <div className="grid gap-8 sm:grid-cols-[1.4fr_1fr] sm:items-start">
       <section className="flex flex-col gap-4">
@@ -67,7 +72,12 @@ function Landing() {
       </section>
       <section className="card">
         <h2 className="mb-3 font-medium">Sign in</h2>
-        <SignInForm />
+        {error && <p className="mb-3 text-sm text-accent">{error}</p>}
+        {authMode() === "supabase" ? (
+          <EmailSignIn google={process.env.NEXT_PUBLIC_AUTH_GOOGLE === "1"} />
+        ) : (
+          <SignInForm />
+        )}
       </section>
     </div>
   );

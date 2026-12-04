@@ -11,7 +11,9 @@ npm install
 npm run dev          # http://localhost:3000
 ```
 
-No accounts or Docker needed. Without `DATABASE_URL` the app uses an embedded Postgres (PGlite) in `.data/pglite`, runs the migrations in `supabase/migrations`, and seeds demo data on first start.
+No accounts or Docker needed. Without `DATABASE_URL` the app uses an embedded Postgres (PGlite) in `.data/pglite`, runs the migrations in `supabase/migrations`, and seeds demo data on first start. Without Supabase keys it uses a local username sign-in.
+
+**Deploying:** see [`docs/deploy.md`](docs/deploy.md) (Vercel + Supabase Postgres and Auth).
 
 - Sign in as a demo cook: `alan`, `mei`, `sam`, `priya`, `jordan` or `lee`.
 - Or join as someone new: http://localhost:3000/join/founding-cooks
@@ -47,10 +49,10 @@ tests/               unit (Vitest) and e2e (Playwright)
 
 ## Environment
 
+Production variables are listed in [`docs/deploy.md`](docs/deploy.md). Local-only ones:
+
 | Variable | Default | Purpose |
 |---|---|---|
-| `DATABASE_URL` | unset → PGlite | Postgres connection string, e.g. Supabase |
 | `PGLITE_DIR` | `.data/pglite` | Where the embedded database lives |
-| `SEED_DEMO` | `true` | Seed demo data into an empty database |
-| `SESSION_SECRET` | dev value | Signs the dev session cookie |
-| `ALLOW_DEV_AUTH` | unset | Dev sign-in is refused on Vercel unless this is `1` |
+| `SEED_DEMO` | `full` locally, `starter` with `DATABASE_URL` | `full`, `starter` or `none` |
+| `SESSION_SECRET` | dev value | Signs the local dev-sign-in cookie |
