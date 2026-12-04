@@ -4,22 +4,44 @@ import { currentUser } from "@/lib/auth";
 import { listDishes } from "@/lib/queries";
 import { t } from "@/lib/strings";
 
-export default async function Home() {
+const COUNTRIES: Record<string, string> = { CN: "China", JP: "Japan", KR: "Korea", US: "USA", IT: "Italy", FR: "France" };
+
+export default async function Home({ searchParams }: PageProps<"/">) {
   const user = await currentUser();
   if (!user) return <Landing />;
 
-  const dishes = await listDishes();
+  const { country } = await searchParams;
+  const all = await listDishes();
+  const dishes = typeof country === "string" && COUNTRIES[country] ? all.filter((d) => d.country === country) : all;
   return (
     <div className="flex flex-col gap-6">
       <section>
         <h1 className="text-2xl font-semibold">Dishes</h1>
         <p className="text-muted">Pick a dish, compare its versions, cook one, then make it yours.</p>
+        <nav className="mt-3 flex flex-wrap gap-1 text-sm">
+          {[["", "All"], ...Object.entries(COUNTRIES)].map(([code, label]) => (
+            <Link
+              key={code || "all"}
+              href={code ? `/?country=${code}` : "/"}
+              className={`rounded-full px-3 py-1 ${(country ?? "") === code ? "bg-accent text-white" : "hover:bg-accent-soft"}`}
+            >
+              {label}
+            </Link>
+          ))}
+        </nav>
       </section>
       <ul className="grid gap-3 sm:grid-cols-2">
         {dishes.map((d) => (
           <li key={d.id}>
             <Link href={`/d/${d.slug}`} className="card block hover:border-accent">
-              <h2 className="text-lg font-medium">{d.name}</h2>
+              {d.hero_photo_path && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={d.hero_photo_path} alt="" loading="lazy" className="mb-3 aspect-[4/3] w-full rounded-md object-cover" />
+              )}
+              <h2 className="text-lg font-medium">
+                {d.name}
+                {d.local_name && <span className="ml-2 text-sm font-normal text-muted">{d.local_name}</span>}
+              </h2>
               <p className="text-sm text-muted">{d.description}</p>
               <p className="mt-2 text-xs text-muted">
                 {d.variants} versions · {t.cooks(d.cooks)}

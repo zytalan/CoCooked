@@ -105,7 +105,9 @@ export default async function RecipePage({ params, searchParams }: PageProps<"/r
           <ul className="flex flex-col gap-1 text-sm">
             {lines.map((l) => (
               <li key={l.position}>
-                {formatLine({ quantity: l.quantity, unit: l.unit, name: l.name ?? l.original_text, prepNote: l.prep_note, isOptional: l.is_optional })}
+                {l.name
+                  ? formatLine({ quantity: l.quantity, unit: l.unit, name: l.name, prepNote: l.prep_note, isOptional: l.is_optional })
+                  : l.original_text /* unmatched ingredient: show the line as written */}
               </li>
             ))}
           </ul>

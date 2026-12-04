@@ -5,7 +5,16 @@ import { differencesLine, type IngredientMeta, type RecipeDiff, computeDiff } fr
 import { globalMeanOf, rankDish, sortRanked, type LogForRanking, type SortMode } from "./ranking";
 import { diffLinesFor } from "./write";
 
-export type Dish = { id: string; slug: string; name: string; description: string };
+export type Dish = {
+  id: string;
+  slug: string;
+  name: string;
+  description: string;
+  local_name: string | null;
+  country: string | null;
+  hero_photo_path: string | null;
+  hero_photo_credit: string | null;
+};
 
 export type RecipeRow = {
   id: string;
@@ -36,7 +45,7 @@ const RECIPE_COLS = `r.id, r.dish_id, r.parent_id, r.author_id, p.username as au
 export async function listDishes() {
   const db = await getDb();
   return db.query<Dish & { variants: number; cooks: number }>(
-    `select d.id, d.slug, d.name, d.description,
+    `select d.id, d.slug, d.name, d.description, d.local_name, d.country, d.hero_photo_path, d.hero_photo_credit,
             count(distinct r.id)::int as variants, count(distinct c.id)::int as cooks
        from dishes d
        left join recipes r on r.dish_id = d.id and r.status = 'published'
@@ -48,7 +57,7 @@ export async function listDishes() {
 
 export async function getDish(slug: string) {
   const db = await getDb();
-  const [d] = await db.query<Dish>("select id, slug, name, description from dishes where slug = $1", [slug]);
+  const [d] = await db.query<Dish>("select id, slug, name, description, local_name, country, hero_photo_path, hero_photo_credit from dishes where slug = $1", [slug]);
   return d ?? null;
 }
 
