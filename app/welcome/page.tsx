@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { WelcomeForm } from "@/components/auth-forms";
 import { currentIdentity, currentUser, INVITE_COOKIE } from "@/lib/auth";
+import { config } from "@/lib/config";
 
 export default async function WelcomePage() {
   const identity = await currentIdentity();
@@ -12,9 +13,9 @@ export default async function WelcomePage() {
     <div className="mx-auto max-w-sm card">
       <h1 className="text-xl font-semibold">Welcome to CoCooked</h1>
       <p className="mb-4 text-sm text-muted">
-        Signed in as {identity.email}. CoCooked is invite-only for now, so finish joining with your invite code.
+        Signed in as {identity.email}. Pick the name and username other cooks will see.
       </p>
-      <WelcomeForm code={code} />
+      <WelcomeForm code={code} askCode={config.inviteOnly} />
     </div>
   );
 }

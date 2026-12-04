@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
-import { EmailSignIn, SignInForm } from "@/components/auth-forms";
+import { EmailSignIn, JoinForm, SignInForm } from "@/components/auth-forms";
 import { authMode, currentIdentity, currentUser, safeNext } from "@/lib/auth";
+import { config } from "@/lib/config";
 
 const REASONS: [RegExp, string][] = [
   [/\/cooked$/, "Sign in to log a cook."],
@@ -15,13 +16,27 @@ export default async function SignInPage({ searchParams }: PageProps<"/signin">)
   const reason = REASONS.find(([re]) => re.test(next))?.[1];
   return (
     <div className="mx-auto max-w-sm card">
-      <h1 className="text-xl font-semibold">Sign in</h1>
+      <h1 className="text-xl font-semibold">Sign in or sign up</h1>
       {reason && <p className="mt-1 text-sm">{reason}</p>}
-      <p className="mb-4 mt-1 text-sm text-muted">New here? Joining needs an invite link from a founding cook.</p>
       {authMode() === "supabase" ? (
-        <EmailSignIn next={next} google={process.env.NEXT_PUBLIC_AUTH_GOOGLE === "1"} />
+        <>
+          <p className="mb-4 mt-1 text-sm text-muted">
+            {config.inviteOnly
+              ? "New here? Joining needs an invite link from a founding cook."
+              : "New here? Same button: we'll email you a link, then you pick a username."}
+          </p>
+          <EmailSignIn next={next} google={process.env.NEXT_PUBLIC_AUTH_GOOGLE === "1"} />
+        </>
       ) : (
-        <SignInForm next={next} />
+        <>
+          <div className="mt-3"><SignInForm next={next} /></div>
+          {!config.inviteOnly && (
+            <div className="mt-6 border-t border-line pt-4">
+              <h2 className="mb-3 font-medium">New here? Create an account</h2>
+              <JoinForm />
+            </div>
+          )}
+        </>
       )}
     </div>
   );

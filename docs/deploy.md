@@ -45,7 +45,7 @@ You don't need to run any SQL by hand. Tables are created on deploy.
 | `NEXT_PUBLIC_SUPABASE_URL` | Project URL from step 1.3 | yes |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | publishable (or anon) key from step 1.3 | yes |
 | `ADMIN_EMAIL` | the email you'll sign in with; claims the seeded `alan` admin profile that owns the starter recipes | yes |
-| `INVITE_CODE` | the founding-cook invite code, e.g. a few random words. Your invite link is `https://<site>/join/<INVITE_CODE>` | recommended (otherwise a random code is generated and printed in the build log) |
+| `INVITE_CODE` | an invite code, e.g. a few random words. Sign-up is open to anyone (`config.inviteOnly = false`), so invites only record who brought whom; they're required only if you turn `inviteOnly` back on | optional |
 | `NEXT_PUBLIC_AUTH_GOOGLE` | `1` to show "Continue with Google" | optional |
 | `NEXT_PUBLIC_SITE_URL` | `https://your-domain` once you have a custom domain | optional |
 | `DATABASE_CA_CERT` | Supabase's CA certificate (Database Settings → SSL) for full TLS verification | optional |
@@ -61,8 +61,7 @@ Supabase's Table Editor.
 
 1. Open the site and click **Sign in**, enter `ADMIN_EMAIL`, click the link in the email. You're
    signed in as Alan (admin) and own the 60 starter dishes.
-2. Anyone can browse without an account. To cook, fork or edit, people need to join: send cooks `https://<site>/join/<INVITE_CODE>`. They sign in with email,
-   then pick a name and username.
+2. Anyone can browse without an account. To cook, fork or edit, people click **Sign in**, enter their email, click the link, then pick a name and username. No invite needed.
 
 ## What gets seeded in production
 

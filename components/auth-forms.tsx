@@ -52,31 +52,35 @@ export function EmailSignIn({ invite, next = "/", google }: { invite?: string; n
   );
 }
 
-/** Dev mode join: name + username in one step. */
-export function JoinForm({ code }: { code: string }) {
+/** Dev mode sign-up: name + username in one step. */
+export function JoinForm({ code = "" }: { code?: string }) {
   const [state, action, pending] = useActionState(joinWithInvite, null);
   return (
     <form action={action} className="flex flex-col gap-3">
       <input type="hidden" name="code" value={code} />
       <ProfileFields />
       {state?.error && <p className="text-sm text-accent">{state.error}</p>}
-      <button className="btn" disabled={pending}>Join</button>
+      <button className="btn" disabled={pending}>Create account</button>
     </form>
   );
 }
 
-/** Supabase mode, after first sign-in: invite code + profile. */
-export function WelcomeForm({ code }: { code: string }) {
+/** Supabase mode, after first sign-in: pick a name and username (and an invite code if required). */
+export function WelcomeForm({ code, askCode }: { code: string; askCode: boolean }) {
   const [state, action, pending] = useActionState(completeProfile, null);
   return (
     <form action={action} className="flex flex-col gap-3">
-      <div>
-        <label className="label" htmlFor="code">Invite code</label>
-        <input id="code" name="code" className="input" defaultValue={code} required />
-      </div>
+      {askCode ? (
+        <div>
+          <label className="label" htmlFor="code">Invite code</label>
+          <input id="code" name="code" className="input" defaultValue={code} required />
+        </div>
+      ) : (
+        <input type="hidden" name="code" value={code} />
+      )}
       <ProfileFields />
       {state?.error && <p className="text-sm text-accent">{state.error}</p>}
-      <button className="btn" disabled={pending}>Join</button>
+      <button className="btn" disabled={pending}>Finish signing up</button>
     </form>
   );
 }
@@ -85,12 +89,12 @@ function ProfileFields() {
   return (
     <>
       <div>
-        <label className="label" htmlFor="display_name">Your name</label>
-        <input id="display_name" name="display_name" className="input" required maxLength={60} />
+        <label className="label" htmlFor="new_display_name">Your name</label>
+        <input id="new_display_name" name="display_name" className="input" required maxLength={60} />
       </div>
       <div>
-        <label className="label" htmlFor="username">Username</label>
-        <input id="username" name="username" className="input" required pattern="[a-zA-Z0-9_]{3,24}" />
+        <label className="label" htmlFor="new_username">Pick a username</label>
+        <input id="new_username" name="username" className="input" required pattern="[a-zA-Z0-9_]{3,24}" />
         <p className="mt-1 text-xs text-muted">3–24 letters, numbers or _. Shown on your recipes.</p>
       </div>
     </>

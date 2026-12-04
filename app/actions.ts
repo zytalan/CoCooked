@@ -13,28 +13,36 @@ import { addCookLog, diffLinesFor, loadAliasIndex, publishRecipe, resolveLines, 
 const username = z.string().trim().toLowerCase().regex(/^[a-z0-9_]{3,24}$/, "Username: 3–24 letters, numbers or _");
 
 const profileForm = z.object({
-  code: z.string().trim().min(1, "Enter your invite code"),
+  code: z.string().trim().default(""),
   username,
   display_name: z.string().trim().min(1, "Add a display name").max(60),
 });
 
-/** Check the invite and create the profile. Returns the new profile id or an error. */
+/**
+ * Create the profile. With config.inviteOnly the code must be valid; otherwise
+ * a valid code is just recorded (who invited whom) and a bad or missing one is ignored.
+ */
 async function createProfile(db: Db, form: z.infer<typeof profileForm>, authUserId: string | null) {
   return db.transaction(async (tx) => {
-    const [inv] = await tx.query<{ id: string; max_uses: number | null; uses: number; expires_at: string | null }>(
-      "select id, max_uses, uses, expires_at from invites where code = $1 for update",
-      [form.code],
-    );
-    if (!inv) return { error: "That invite code isn't valid." };
-    if (inv.expires_at && new Date(inv.expires_at) < new Date()) return { error: "This invite has expired." };
-    if (inv.max_uses != null && inv.uses >= inv.max_uses) return { error: "This invite is used up." };
+    const [found] = form.code
+      ? await tx.query<{ id: string; max_uses: number | null; uses: number; expires_at: string | null }>(
+          "select id, max_uses, uses, expires_at from invites where code = $1 for update",
+          [form.code],
+        )
+      : [];
+    let problem: string | null = null;
+    if (!found) problem = form.code ? "That invite code isn't valid." : "Enter your invite code.";
+    else if (found.expires_at && new Date(found.expires_at) < new Date()) problem = "This invite has expired.";
+    else if (found.max_uses != null && found.uses >= found.max_uses) problem = "This invite is used up.";
+    if (problem && config.inviteOnly) return { error: problem };
+    const inv = problem ? null : found!;
     const [taken] = await tx.query("select 1 from profiles where username = $1", [form.username]);
     if (taken) return { error: "That username is taken." };
     const [{ id }] = await tx.query<{ id: string }>(
       "insert into profiles (username, display_name, invited_via, auth_user_id) values ($1,$2,$3,$4) returning id",
-      [form.username, form.display_name, inv.id, authUserId],
+      [form.username, form.display_name, inv?.id ?? null, authUserId],
     );
-    await tx.query("update invites set uses = uses + 1 where id = $1", [inv.id]);
+    if (inv) await tx.query("update invites set uses = uses + 1 where id = $1", [inv.id]);
     return { id };
   });
 }
@@ -47,7 +55,7 @@ export async function signIn(_: unknown, form: FormData) {
   if (!parsed.success) return { error: "Enter your username." };
   const db = await getDb();
   const [p] = await db.query<{ id: string }>("select id from profiles where username = $1", [parsed.data]);
-  if (!p) return { error: "No cook with that username. New here? You need an invite link." };
+  if (!p) return { error: "No cook with that username. New here? Create an account below." };
   await setDevSession(p.id);
   redirect(safeNext(form.get("next")));
 }
@@ -113,7 +121,7 @@ export async function signInWithGoogle(form: FormData) {
   redirect(data.url);
 }
 
-/** After the first Supabase sign-in: invite code + username → CoCooked profile. */
+/** After the first Supabase sign-in: name + username (+ invite code if required) → CoCooked profile. */
 export async function completeProfile(_: unknown, form: FormData) {
   const identity = await currentIdentity();
   if (!identity) redirect("/");

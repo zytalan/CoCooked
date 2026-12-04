@@ -2,10 +2,10 @@
  * Sign-in. Two modes:
  * - Supabase Auth (production): email magic link, optional Google. Used when
  *   NEXT_PUBLIC_SUPABASE_URL and a publishable/anon key are set.
- * - Dev sign-in (local only): username + invite code, HMAC-signed cookie.
+ * - Dev sign-in (local only): username, HMAC-signed cookie.
  *   Refused on Vercel unless ALLOW_DEV_AUTH=1.
- * Either way, using the site needs a CoCooked profile, and creating a profile
- * needs an invite code (D5).
+ * Either way, cooking and forking need a CoCooked profile. Creating one needs
+ * an invite code only when config.inviteOnly is on (D5).
  */
 import "server-only";
 import crypto from "node:crypto";
