@@ -29,8 +29,11 @@ export const config = {
   /** D4: dish categories open for new dishes. */
   categories: ["dessert"] as const,
 
-  /** D5: sign-up needs an invite code. */
-  inviteOnly: true,
+  /**
+   * D5: whether sign-up needs an invite code. Alan, 2026-12-04: anyone can
+   * sign up. Invite links (/join/<code>) still work and are recorded.
+   */
+  inviteOnly: false,
 
   /**
    * Anyone can read dishes, recipes, compare, trees and profiles without an

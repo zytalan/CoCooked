@@ -4,8 +4,8 @@ test("join → browse dish → compare → log a cook → fork", async ({ page }
   // Join with the demo invite.
   await page.goto("/join/founding-cooks");
   await page.getByLabel("Your name").fill("Test Cook");
-  await page.getByLabel("Username").fill("test_cook");
-  await page.getByRole("button", { name: "Join" }).click();
+  await page.getByLabel("Pick a username").fill("test_cook");
+  await page.getByRole("button", { name: "Create account" }).click();
   await expect(page.getByRole("heading", { name: "Dishes" })).toBeVisible();
 
   // Dish page: ranked list and needs-cooks list.
@@ -60,7 +60,7 @@ test("join → browse dish → compare → log a cook → fork", async ({ page }
   await expect(page.getByRole("link", { name: "Eggless tiramisu with rum" })).toBeVisible();
 });
 
-test("sign-up needs a valid invite", async ({ page }) => {
+test("an invalid invite link says so", async ({ page }) => {
   await page.goto("/join/not-a-code");
   await expect(page.getByText("This invite link isn't valid.")).toBeVisible();
 });
@@ -85,15 +85,23 @@ test("visitors can browse without signing in; cooking asks them to sign in", asy
   // Gated action → sign in → back where they were going.
   await page.getByRole("link", { name: "I cooked it" }).click();
   await expect(page.getByText("Sign in to log a cook.")).toBeVisible();
-  await page.getByLabel("Username").fill("mei");
+  await page.getByLabel("Username", { exact: true }).fill("mei");
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page.getByRole("heading", { name: "How did it go?" })).toBeVisible();
 });
 
 test("sign-in never redirects off-site", async ({ page }) => {
   await page.goto("/signin?next=//evil.example");
-  await page.getByLabel("Username").fill("sam");
+  await page.getByLabel("Username", { exact: true }).fill("sam");
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page.getByRole("heading", { name: "Dishes" })).toBeVisible();
   expect(new URL(page.url()).host).toBe("localhost:3100");
+});
+
+test("anyone can sign up without an invite", async ({ page }) => {
+  await page.goto("/signin");
+  await page.getByLabel("Your name").fill("Walk In");
+  await page.getByLabel("Pick a username").fill("walk_in");
+  await page.getByRole("button", { name: "Create account" }).click();
+  await expect(page.getByRole("banner").getByRole("link", { name: "Walk In" })).toBeVisible();
 });
