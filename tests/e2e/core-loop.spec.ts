@@ -211,3 +211,24 @@ test("suggest a dish, write the first version, admin approves it", async ({ page
   await page.goto("/d/shakshuka");
   await expect(page.getByRole("link", { name: "Family shakshuka" })).toBeVisible();
 });
+
+test("cook mode scales servings and walks the steps", async ({ page }) => {
+  await page.goto("/d/kung-pao-chicken");
+  await page.getByRole("link", { name: "Home-style Kung Pao chicken" }).click();
+  await page.getByRole("link", { name: "Cook mode" }).click();
+  await expect(page.getByText("400 g chicken thigh, diced")).toBeVisible();
+  await page.waitForLoadState("networkidle");
+  await page.getByRole("button", { name: "More servings" }).click();
+  await page.getByRole("button", { name: "More servings" }).click();
+  await page.getByRole("button", { name: "More servings" }).click();
+  await expect(page.getByText("Serves 6")).toBeVisible();
+  await expect(page.getByText("800 g chicken thigh, diced")).toBeVisible();
+  await page.getByRole("button", { name: "Start cooking →" }).click();
+  await expect(page.getByText("Step 1 of 6")).toBeVisible();
+  await expect(page.getByRole("button", { name: /Start a 10:00 timer/ })).toBeVisible();
+});
+
+test("home page shows recent cooks", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Just cooked" })).toBeVisible();
+});

@@ -473,3 +473,25 @@ export async function getMyPendingDishes(userId: string) {
     [userId],
   );
 }
+
+/** Home page activity (roadmap item 15): latest cooks and newest versions. */
+export async function getHomeActivity() {
+  const db = await getDb();
+  const [cooks, versions] = await Promise.all([
+    db.query<{ id: string; rating: number; changes_text: string | null; cooked_on: string; recipe_id: string; title: string; dish_name: string; display_name: string; username: string }>(
+      `select l.id, l.rating, l.changes_text, l.cooked_on::text as cooked_on, r.id as recipe_id, r.title, d.name as dish_name, p.display_name, p.username
+         from cook_logs l join recipes r on r.id = l.recipe_id join dishes d on d.id = r.dish_id join profiles p on p.id = l.user_id
+        where l.status = 'visible' and r.status = 'published' and d.status = 'active'
+        order by l.created_at desc limit 6`,
+    ),
+    db.query<{ id: string; title: string; dish_name: string; display_name: string; username: string; parent_title: string | null; published_at: string }>(
+      `select r.id, r.title, d.name as dish_name, p.display_name, p.username, pr.title as parent_title, r.published_at
+         from recipes r join dishes d on d.id = r.dish_id join profiles p on p.id = r.author_id
+         left join recipes pr on pr.id = r.parent_id
+        where r.status = 'published' and d.status = 'active'
+          and coalesce(r.source_note, '') not ilike '%starter recipe%'
+        order by r.published_at desc limit 6`,
+    ),
+  ]);
+  return { cooks, versions };
+}

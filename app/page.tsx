@@ -3,7 +3,8 @@ import { redirect } from "next/navigation";
 import { SearchBox } from "@/components/search-box";
 import { currentIdentity, currentUser, requireUser } from "@/lib/auth";
 import { config } from "@/lib/config";
-import { listDishes } from "@/lib/queries";
+import { getHomeActivity, listDishes } from "@/lib/queries";
+import { Stars } from "@/components/ui";
 import { t } from "@/lib/strings";
 
 const COUNTRIES: Record<string, string> = { CN: "China", JP: "Japan", KR: "Korea", US: "USA", IT: "Italy", FR: "France" };
@@ -14,7 +15,7 @@ export default async function Home({ searchParams }: PageProps<"/">) {
   if (!user && (await currentIdentity())) redirect("/welcome");
 
   const { country, error } = await searchParams;
-  const all = await listDishes();
+  const [all, activity] = await Promise.all([listDishes(), getHomeActivity()]);
   const dishes = typeof country === "string" && COUNTRIES[country] ? all.filter((d) => d.country === country) : all;
   return (
     <div className="flex flex-col gap-6">
@@ -41,6 +42,41 @@ export default async function Home({ searchParams }: PageProps<"/">) {
           ))}
         </nav>
       </section>
+      {!country && (activity.cooks.length > 0 || activity.versions.length > 0) && (
+        <div className="grid gap-4 sm:grid-cols-2">
+          {activity.cooks.length > 0 && (
+            <section>
+              <h2 className="mb-2 font-medium">Just cooked</h2>
+              <ul className="flex flex-col gap-2 text-sm">
+                {activity.cooks.map((c) => (
+                  <li key={c.id} className="card py-3">
+                    <Link href={`/u/${c.username}`} className="link">{c.display_name}</Link> cooked{" "}
+                    <Link href={`/r/${c.recipe_id}`} className="font-medium hover:text-accent">{c.title}</Link>{" "}
+                    <Stars value={c.rating} />
+                    {c.changes_text && <p className="mt-1 line-clamp-2 text-muted">“{c.changes_text}”</p>}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+          {activity.versions.length > 0 && (
+            <section>
+              <h2 className="mb-2 font-medium">New versions</h2>
+              <ul className="flex flex-col gap-2 text-sm">
+                {activity.versions.map((v) => (
+                  <li key={v.id} className="card py-3">
+                    <Link href={`/r/${v.id}`} className="font-medium hover:text-accent">{v.title}</Link>
+                    <p className="text-muted">
+                      {v.dish_name} · by <Link href={`/u/${v.username}`} className="link">{v.display_name}</Link>
+                      {v.parent_title && <> · forked from {v.parent_title}</>}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+        </div>
+      )}
       <ul className="grid gap-3 sm:grid-cols-2">
         {dishes.map((d) => (
           <li key={d.id}>

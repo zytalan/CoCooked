@@ -89,6 +89,7 @@ export default async function RecipePage({ params, searchParams }: PageProps<"/r
           </div>
         ) : null}
         <div className="mt-2 flex flex-wrap gap-2">
+          <Link href={`/r/${id}/cook`} className="btn">Cook mode</Link>
           <Link href={`/r/${id}/cooked`} className="btn">{t.iCookedIt}</Link>
           <Link href={`/r/${id}/fork`} className="btn-ghost">{t.fork}</Link>
           {recipe.author_id === user?.id && config.allowRecipeEdits && (
