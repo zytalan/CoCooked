@@ -529,8 +529,8 @@ export async function getFeedback(limit = 30) {
 /** Name, flags, category and parent of every ingredient, for swaps (lib/substitutions.ts). */
 export async function getIngredientInfo() {
   const db = await getDb();
-  const rows = await db.query<{ id: string; name: string; flags: string[] | null; category: string; parent: string | null }>(
-    `select i.id, i.name, i.flags, i.category, p.name as parent
+  const rows = await db.query<{ id: string; name: string; flags: string[] | null; category: string; parent: string | null; is_staple: boolean }>(
+    `select i.id, i.name, i.flags, i.category, p.name as parent, i.is_staple
        from ingredients i left join ingredients p on p.id = i.parent_id`,
   );
   const list = rows.map((r) => ({ ...r, flags: r.flags ?? [] }));

@@ -384,3 +384,37 @@ test("follow a cook, see their cooks in the feed, join a weekly challenge", asyn
   await expect(page.getByText("“Extra flaky salt on top.”").filter({ visible: true })).toBeVisible();
   await expect(page.getByText(/[1-9]\d* cooked so far/).filter({ visible: true })).toBeVisible();
 });
+
+test("paste a recipe into the editor, then shop for it", async ({ page }) => {
+  await signInAs(page, "mei");
+  await page.goto("/d/brownies/new");
+  await page.getByLabel(/Your recipe as text/).fill(`Mei's miso brownies
+Makes 12
+
+Ingredients
+- 200 g dark chocolate
+- 150 g butter
+- 3 eggs
+- 2 tbsp white miso
+
+Method
+1. Melt the chocolate and butter.
+2. Whisk in the eggs and miso.
+3. Bake 25 minutes at 180°C.`);
+  await page.getByRole("button", { name: "Fill in the form" }).click();
+  await expect(page.getByText(/Filled in 4 ingredients and 3 steps/)).toBeVisible();
+  await expect(page.getByLabel("Title")).toHaveValue("Mei's miso brownies");
+  await expect(page.getByLabel("Ingredients, one per line")).toHaveValue("200 g dark chocolate\n150 g butter\n3 eggs\n2 tbsp white miso");
+  await expect(page.getByLabel("Serves")).toHaveValue("12");
+  await page.getByRole("button", { name: "Publish my version" }).click();
+  await expect(page.getByRole("heading", { name: "Mei's miso brownies" })).toBeVisible();
+
+  await page.getByRole("button", { name: "Add to grocery list" }).filter({ visible: true }).click();
+  await page.getByRole("link", { name: "View list" }).click();
+  await expect(page.getByRole("heading", { name: "Grocery list" })).toBeVisible();
+  await expect(page.getByText("200 g dark chocolate").filter({ visible: true })).toBeVisible();
+  await page.getByLabel("Got butter").check();
+  await page.getByRole("button", { name: "Remove ticked" }).click();
+  await expect(page.getByLabel("Got butter")).toHaveCount(0);
+  await expect(page.getByText(/For: Mei's miso brownies/)).toBeVisible();
+});

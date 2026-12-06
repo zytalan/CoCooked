@@ -17,6 +17,7 @@
     "db:restore": "tsx scripts/db-restore.ts"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.17.0",
     "@electric-sql/pglite": "^0.6.1",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.120.0",

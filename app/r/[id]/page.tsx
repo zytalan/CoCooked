@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Comments } from "@/components/comments";
+import { GroceryButton } from "@/components/grocery-button";
 import { Differences, RecipeMeta, Stars, UserLink } from "@/components/ui";
 import { currentUser, requireUser } from "@/lib/auth";
 import { config } from "@/lib/config";
@@ -81,6 +82,10 @@ export default async function RecipePage({ params, searchParams }: PageProps<"/r
     .map((g) => ({ goal: g, plan: planGoal(g, lines, info.byId, info.byName) }))
     .filter((m) => m.plan.needed);
   const ideas = swapIdeas(lines, info.byId, info.byName);
+  const groceryLines = lines.map((l) => {
+    const ing = l.ingredient_id ? info.byId.get(l.ingredient_id) : undefined;
+    return { name: ing?.name ?? null, text: l.original_text, quantity: l.quantity, unit: l.unit, category: ing?.category ?? null, staple: ing?.is_staple ?? false, optional: l.is_optional };
+  });
   const ownPhoto = photoUrl(recipe.photo_path);
   const cover = ownPhoto ?? dish.hero_photo_path;
   const olderRevisionLogs = logs.filter((l) => l.recipe_revision < recipe.revision).length;
@@ -170,6 +175,7 @@ export default async function RecipePage({ params, searchParams }: PageProps<"/r
             {t.compare}
           </Link>
           <a href="#comments" className="btn-ghost">Ask a question</a>
+          <GroceryButton title={recipe.title} lines={groceryLines} />
         </div>
         {!user && (
           <p className="text-xs text-muted">

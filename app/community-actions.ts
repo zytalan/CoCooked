@@ -310,3 +310,24 @@ export async function deleteChallenge(form: FormData) {
   await db.query("delete from challenges where id = $1", [id]);
   redirect("/challenges");
 }
+
+/* ---------- paste a recipe ---------- */
+
+export type ImportState = { error?: string; recipe?: import("@/lib/recipe-import").ImportedRecipe; n?: number };
+
+export async function importRecipe(prev: ImportState, form: FormData): Promise<ImportState> {
+  const user = await requireUser();
+  const text = String(form.get("text") ?? "").trim();
+  const { IMPORT_MAX_CHARS, parseByRules } = await import("@/lib/recipe-import");
+  if (text.length < 20) return { error: "Paste the whole recipe: title, ingredients and steps." };
+  if (text.length > IMPORT_MAX_CHARS) return { error: `That's too long. Paste one recipe (under ${IMPORT_MAX_CHARS.toLocaleString()} characters).` };
+  const db = await getDb();
+  const blocked = await canPost(db, user, "import");
+  const { parseWithAi } = await import("@/lib/recipe-import-ai");
+  // Over the limit, still parse with the free rules instead of refusing.
+  const ai = blocked ? null : await parseWithAi(text);
+  await db.query("insert into imports (user_id, used_ai) values ($1, $2)", [user.id, !!ai]);
+  const recipe = ai ?? parseByRules(text);
+  if (!recipe.ingredients.length && !recipe.steps.length) return { error: "We couldn't find ingredients or steps in that text." };
+  return { recipe, n: (prev.n ?? 0) + 1 };
+}

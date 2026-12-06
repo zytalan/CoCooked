@@ -2,14 +2,16 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import type { GroceryLine } from "@/lib/grocery";
 import { scaleLine, stepTimer } from "@/lib/scale";
+import { GroceryButton } from "./grocery-button";
 
 type Props = {
   recipeId: string;
   title: string;
   baseServings: number | null;
   initialServings: number | null;
-  ingredients: { text: string; optional: boolean }[];
+  ingredients: { text: string; optional: boolean; grocery: GroceryLine }[];
   steps: string[];
   warnings: string[];
 };
@@ -132,6 +134,10 @@ export function CookMode({ recipeId, title, baseServings, initialServings, ingre
               </li>
             ))}
           </ul>
+          <div>
+            {/* What isn't ticked yet goes on the list, scaled to these servings. */}
+            <GroceryButton title={title} lines={ingredients.filter((_, i) => !have.has(i)).map((ing) => ing.grocery)} factor={factor} />
+          </div>
           <button className="btn py-3 text-lg" onClick={() => setStep(0)}>Start cooking →</button>
         </section>
       ) : (

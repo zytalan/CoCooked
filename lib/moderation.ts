@@ -5,7 +5,7 @@
  */
 import type { Db } from "./db-core";
 
-export type PostKind = "recipe" | "cook_log" | "comment" | "report" | "dish" | "feedback";
+export type PostKind = "recipe" | "cook_log" | "comment" | "report" | "dish" | "feedback" | "import";
 
 export const LIMITS: Record<PostKind, { perHour: number; perDay: number }> = {
   recipe: { perHour: 10, perDay: 30 },
@@ -14,6 +14,7 @@ export const LIMITS: Record<PostKind, { perHour: number; perDay: number }> = {
   report: { perHour: 20, perDay: 50 },
   dish: { perHour: 3, perDay: 5 },
   feedback: { perHour: 10, perDay: 30 },
+  import: { perHour: 15, perDay: 40 },
 };
 
 const TABLE: Record<PostKind, { table: string; user: string }> = {
@@ -23,6 +24,7 @@ const TABLE: Record<PostKind, { table: string; user: string }> = {
   report: { table: "reports", user: "reporter_id" },
   dish: { table: "dishes", user: "created_by" },
   feedback: { table: "feedback", user: "user_id" },
+  import: { table: "imports", user: "user_id" },
 };
 
 /** null = OK, otherwise a message for the person. Admins are never limited. */

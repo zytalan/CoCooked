@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { RecipeEditor } from "@/components/recipe-editor";
+import { NewVersionWithPaste } from "@/components/paste-recipe";
+import { aiImportAvailable } from "@/lib/recipe-import-ai";
 import { requireUser } from "@/lib/auth";
 import { canSeeDish, getDish } from "@/lib/queries";
 
@@ -17,9 +18,9 @@ export default async function NewVersionPage({ params }: PageProps<"/d/[slug]/ne
         For a version you didn&apos;t start from one on this site, like a family recipe. If you changed someone&apos;s version here,{" "}
         <Link href={`/d/${slug}`} className="link">fork it instead</Link> so they get the credit.
       </p>
-      <RecipeEditor
-        mode="new"
-        sourceId={dish.id}
+      <NewVersionWithPaste
+        dishId={dish.id}
+        ai={aiImportAvailable()}
         defaults={{ title: "", summary: "", servings: null, totalMinutes: null, difficulty: null, tags: [], ingredients: "", steps: "", sourceNote: "" }}
       />
     </div>
