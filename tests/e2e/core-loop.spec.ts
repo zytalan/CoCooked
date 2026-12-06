@@ -201,7 +201,7 @@ test("suggest a dish, write the first version, admin approves it", async ({ page
 
   await page.context().clearCookies();
   await page.goto("/d/shakshuka");
-  await expect(page.getByText("This page could not be found.")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Nothing cooking here" })).toBeVisible();
 
   await signInAs(page, "alan");
   await page.goto("/admin");
@@ -231,4 +231,26 @@ test("cook mode scales servings and walks the steps", async ({ page }) => {
 test("home page shows recent cooks", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Just cooked" })).toBeVisible();
+});
+
+test("link previews, structured data, sitemap and feedback", async ({ page, request }) => {
+  await page.goto("/d/kung-pao-chicken");
+  await expect(page).toHaveTitle(/Kung Pao chicken/);
+  await page.getByRole("link", { name: "Home-style Kung Pao chicken" }).click();
+  await page.waitForURL(/\/r\//);
+  const ld = JSON.parse((await page.locator('script[type="application/ld+json"]').first().textContent()) ?? "{}");
+  expect(ld["@type"]).toBe("Recipe");
+  expect(ld.recipeIngredient).toContain("60 g roasted peanuts");
+  expect(await page.locator('meta[property="og:image"]').first().getAttribute("content")).toContain("/dishes/kung-pao-chicken");
+
+  const sitemap = await (await request.get("/sitemap.xml")).text();
+  expect(sitemap).toContain("/d/kung-pao-chicken");
+
+  await page.getByRole("contentinfo").getByRole("link", { name: "Feedback" }).click();
+  await page.getByLabel("What happened, or what would help?").fill("The timer was too quiet.");
+  await page.getByRole("button", { name: "Send" }).click();
+  await expect(page.getByText("Thank you.")).toBeVisible();
+
+  await page.goto("/no-such-page");
+  await expect(page.getByRole("heading", { name: "Nothing cooking here" })).toBeVisible();
 });

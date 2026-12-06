@@ -1,10 +1,10 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { dismissReports, moderate, reviewDish, setBlocked } from "@/app/community-actions";
+import { dismissReports, markFeedbackDone, moderate, reviewDish, setBlocked } from "@/app/community-actions";
 import { requireUser } from "@/lib/auth";
 import { REPORT_REASONS } from "@/lib/moderation";
-import { getBlockedProfiles, getDishSuggestions, getOpenReports, getRecentActivity } from "@/lib/queries";
+import { getBlockedProfiles, getDishSuggestions, getFeedback, getOpenReports, getRecentActivity } from "@/lib/queries";
 
 export const metadata: Metadata = { title: "Admin" };
 
@@ -40,8 +40,8 @@ function BlockButton({ profileId, label = "Block author" }: { profileId: string;
 export default async function AdminPage() {
   const user = await requireUser("/admin");
   if (user.role !== "admin") redirect("/");
-  const [reports, activity, blocked, suggestions] = await Promise.all([
-    getOpenReports(), getRecentActivity(), getBlockedProfiles(), getDishSuggestions(),
+  const [reports, activity, blocked, suggestions, feedback] = await Promise.all([
+    getOpenReports(), getRecentActivity(), getBlockedProfiles(), getDishSuggestions(), getFeedback(),
   ]);
   // One card per reported thing.
   const targets = [...new Map(reports.map((r) => [`${r.target_type}:${r.target_id}`, r])).values()];
@@ -107,6 +107,27 @@ export default async function AdminPage() {
                 </form>
               ))}
             </div>
+          </article>
+        ))}
+      </section>
+
+      <section className="flex flex-col gap-3">
+        <h2 className="text-lg font-medium">Feedback <span className="text-sm text-muted">{feedback.filter((f) => f.status === "new").length} new</span></h2>
+        {feedback.length === 0 && <p className="text-sm text-muted">No feedback yet.</p>}
+        {feedback.map((f) => (
+          <article key={f.id} className={`card flex flex-col gap-1 text-sm ${f.status === "done" ? "opacity-60" : ""}`}>
+            <p className="text-xs text-muted">
+              {f.username ? `@${f.username}` : "signed out"} · {when(f.created_at)}
+              {f.page && <> · on <Link href={f.page} className="link">{f.page}</Link></>}
+              {f.contact && <> · reply to {f.contact}</>}
+            </p>
+            <p className="whitespace-pre-line">{f.body}</p>
+            {f.status === "new" && (
+              <form action={markFeedbackDone}>
+                <input type="hidden" name="id" value={f.id} />
+                <button className="text-xs text-muted hover:text-accent">Mark done</button>
+              </form>
+            )}
           </article>
         ))}
       </section>

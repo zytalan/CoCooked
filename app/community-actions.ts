@@ -3,7 +3,7 @@
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { requireUser, safeNext } from "@/lib/auth";
+import { currentUser, requireUser, safeNext } from "@/lib/auth";
 import { config } from "@/lib/config";
 import { getDb } from "@/lib/db";
 import { canPost, REPORT_REASONS } from "@/lib/moderation";
@@ -207,5 +207,43 @@ export async function reviewDish(form: FormData) {
   const approve = form.get("approve") === "1";
   const db = await getDb();
   await db.query("update dishes set status = $2, reviewed_at = now() where id = $1 and status = 'requested'", [id, approve ? "active" : "rejected"]);
+  refresh();
+}
+
+/* ---------- feedback (roadmap item 18) ---------- */
+
+export async function sendFeedback(_: FormState, form: FormData): Promise<FormState> {
+  const parsed = z
+    .object({
+      body: z.string().trim().min(2, "Tell us a little more").max(3000),
+      contact: z.string().trim().max(200).default(""),
+      page: z.string().trim().max(300).default(""),
+    })
+    .safeParse(Object.fromEntries(form));
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
+  const user = await currentUser();
+  const db = await getDb();
+  if (user) {
+    const blocked = await canPost(db, user, "feedback");
+    if (blocked) return { error: blocked };
+  } else {
+    // Signed-out feedback has no per-person limit, so cap it site-wide.
+    const [{ n }] = await db.query<{ n: number }>(
+      "select count(*)::int as n from feedback where user_id is null and created_at > now() - interval '1 hour'",
+    );
+    if (n >= 30) return { error: "Lots of feedback right now. Please try again in an hour." };
+  }
+  const d = parsed.data;
+  await db.query("insert into feedback (user_id, page, body, contact) values ($1,$2,$3,$4)", [
+    user?.id ?? null, safeNext(d.page), d.body, d.contact || null,
+  ]);
+  return { ok: true };
+}
+
+export async function markFeedbackDone(form: FormData) {
+  await requireAdmin();
+  const id = z.uuid().parse(form.get("id"));
+  const db = await getDb();
+  await db.query("update feedback set status = 'done' where id = $1", [id]);
   refresh();
 }

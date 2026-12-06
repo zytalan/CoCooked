@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Comments } from "@/components/comments";
@@ -10,6 +11,20 @@ import type { SortMode } from "@/lib/ranking";
 import { t } from "@/lib/strings";
 
 const SORTS: SortMode[] = ["top", "newest", "forked"];
+
+export async function generateMetadata({ params }: PageProps<"/d/[slug]">): Promise<Metadata> {
+  const { slug } = await params;
+  const dish = await getDish(slug);
+  if (!dish || dish.status !== "active") return { title: "Dish not found", robots: { index: false } };
+  const title = dish.local_name ? `${dish.name} (${dish.local_name})` : dish.name;
+  const description = `${dish.description} Every version, ranked by people who cooked it.`;
+  return {
+    title,
+    description,
+    alternates: { canonical: `/d/${slug}` },
+    openGraph: { title: `${title} · CoCooked`, description, url: `/d/${slug}`, images: dish.hero_photo_path ? [{ url: dish.hero_photo_path, alt: dish.name }] : undefined },
+  };
+}
 
 export default async function DishPage({ params, searchParams }: PageProps<"/d/[slug]">) {
   const user = config.publicBrowsing ? await currentUser() : await requireUser();

@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Comments } from "@/components/comments";
@@ -11,6 +12,36 @@ import { PREFERENCES } from "@/lib/preferences";
 import { safetyWarnings } from "@/lib/safety";
 import { t } from "@/lib/strings";
 import { getDb } from "@/lib/db";
+import { isoDuration, siteUrl } from "@/lib/site";
+
+async function dishFor(recipeDishId: string) {
+  const db = await getDb();
+  const [{ slug }] = await db.query<{ slug: string }>("select slug from dishes where id = $1", [recipeDishId]);
+  return (await getDish(slug))!;
+}
+
+export async function generateMetadata({ params }: PageProps<"/r/[id]">): Promise<Metadata> {
+  const { id } = await params;
+  const recipe = await getRecipe(id);
+  if (!recipe || recipe.status !== "published") return { title: "Recipe not found", robots: { index: false } };
+  const dish = await dishFor(recipe.dish_id);
+  if (dish.status !== "active") return { title: "Recipe not found", robots: { index: false } };
+  const diff = await getStoredDiff(id);
+  const lines = diff ? await getRecipeLines(id) : [];
+  const meta = new Map(lines.filter((l) => l.ingredient_id).map((l) => [l.ingredient_id!, { flags: l.flags ?? [], category: "" }]));
+  const changes = diff ? differencesLine(diff, meta, 3) : [];
+  const description = [
+    changes.length ? `${dish.name}, changed: ${changes.join(", ")}.` : null,
+    recipe.summary || null,
+    `By ${recipe.author_name} on CoCooked.`,
+  ].filter(Boolean).join(" ");
+  return {
+    title: `${recipe.title} · ${dish.name}`,
+    description,
+    alternates: { canonical: `/r/${id}` },
+    openGraph: { type: "article", title: recipe.title, description, url: `/r/${id}`, images: dish.hero_photo_path ? [{ url: dish.hero_photo_path, alt: dish.name }] : undefined },
+  };
+}
 
 export default async function RecipePage({ params, searchParams }: PageProps<"/r/[id]">) {
   const user = config.publicBrowsing ? await currentUser() : await requireUser();
@@ -19,9 +50,7 @@ export default async function RecipePage({ params, searchParams }: PageProps<"/r
   const recipe = await getRecipe(id);
   if (!recipe || (recipe.status !== "published" && recipe.author_id !== user?.id)) notFound();
 
-  const db = await getDb();
-  const [{ slug }] = await db.query<{ slug: string }>("select slug from dishes where id = $1", [recipe.dish_id]);
-  const dish = (await getDish(slug))!;
+  const dish = await dishFor(recipe.dish_id);
   if (!canSeeDish(dish, user)) notFound();
   const [lines, logs, family, board, storedDiff] = await Promise.all([
     getRecipeLines(id),
@@ -44,8 +73,31 @@ export default async function RecipePage({ params, searchParams }: PageProps<"/r
     : PREFERENCES.filter((p) => !p.hides({ flags: allFlags, tags: recipe.tags, unmatched })).map((p) => p.label.toLowerCase());
   const olderRevisionLogs = logs.filter((l) => l.recipe_revision < recipe.revision).length;
 
+  // schema.org Recipe for search engines (roadmap item 16). Ratings only from counted cook logs.
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@type": "Recipe",
+    name: recipe.title,
+    description: recipe.summary || dish.description,
+    author: { "@type": "Person", name: recipe.author_name, url: `${siteUrl()}/u/${recipe.author_username}` },
+    datePublished: recipe.published_at,
+    image: dish.hero_photo_path ? [`${siteUrl()}${dish.hero_photo_path}`] : undefined,
+    recipeCategory: dish.category,
+    recipeYield: recipe.servings ? `${recipe.servings} servings` : undefined,
+    totalTime: isoDuration(recipe.total_minutes),
+    keywords: recipe.tags.join(", ") || undefined,
+    license: config.recipeLicence.url,
+    recipeIngredient: lines.map((l) => l.original_text),
+    recipeInstructions: recipe.steps.map((s) => ({ "@type": "HowToStep", text: s.text })),
+    aggregateRating:
+      stats?.avg != null && stats.cookCount > 0
+        ? { "@type": "AggregateRating", ratingValue: Number(stats.avg.toFixed(2)), ratingCount: stats.cookCount, bestRating: 5, worstRating: 1 }
+        : undefined,
+  };
+
   return (
     <article className="flex flex-col gap-6">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
       <nav className="text-sm text-muted">
         <Link href={`/d/${dish.slug}`} className="link">{dish.name}</Link>
         {parents.map((p) => (

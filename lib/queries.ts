@@ -495,3 +495,13 @@ export async function getHomeActivity() {
   ]);
   return { cooks, versions };
 }
+
+export async function getFeedback(limit = 30) {
+  const db = await getDb();
+  return db.query<{ id: string; body: string; page: string | null; contact: string | null; status: string; created_at: string; username: string | null }>(
+    `select f.id, f.body, f.page, f.contact, f.status, f.created_at, p.username
+       from feedback f left join profiles p on p.id = f.user_id
+      order by (f.status = 'new') desc, f.created_at desc limit $1`,
+    [limit],
+  );
+}

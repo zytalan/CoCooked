@@ -2,15 +2,22 @@ import type { Metadata, Viewport } from "next";
 import { Geist } from "next/font/google";
 import Link from "next/link";
 import { Suspense } from "react";
+import { Analytics } from "@vercel/analytics/next";
+import { FeedbackLink } from "@/components/feedback-link";
 import { UserMenu } from "@/components/user-menu";
+import { config } from "@/lib/config";
+import { siteUrl } from "@/lib/site";
 import { t } from "@/lib/strings";
 import "./globals.css";
 
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(siteUrl()),
   title: { default: t.appName, template: `%s · ${t.appName}` },
   description: t.tagline,
+  openGraph: { siteName: t.appName, type: "website", title: t.appName, description: t.tagline },
+  twitter: { card: "summary_large_image" },
   manifest: "/manifest.webmanifest",
 };
 
@@ -42,8 +49,14 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <Suspense fallback={<p className="text-muted">Loading…</p>}>{children}</Suspense>
         </main>
         <footer className="border-t border-line py-4 text-center text-xs text-muted">
-          Recipes are shared under CC BY-SA 4.0 · forks credit their ancestors
+          <p>
+            Recipes are shared under {config.recipeLicence.label} · forks credit their ancestors ·{" "}
+            <Suspense fallback={<a href="/feedback" className="link">Feedback</a>}>
+              <FeedbackLink />
+            </Suspense>
+          </p>
         </footer>
+        <Analytics />
       </body>
     </html>
   );
