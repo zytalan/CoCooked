@@ -20,9 +20,17 @@ export async function UserMenu() {
     );
   return (
     <div className="flex items-center gap-3 text-sm">
+      <Link href="/feed" className="text-muted hover:text-foreground">
+        Feed
+      </Link>
       <Link href={`/u/${user.username}`} className="link">
         {user.display_name}
       </Link>
+      {user.role === "admin" && (
+        <Link href="/admin" className="text-muted hover:text-foreground">
+          Admin
+        </Link>
+      )}
       {authMode() === "supabase" && (
         <Link href="/account" className="text-muted hover:text-foreground">
           Account

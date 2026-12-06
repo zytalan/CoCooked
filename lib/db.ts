@@ -6,21 +6,25 @@
 import "server-only";
 import path from "node:path";
 import { io } from "next/cache";
-import { createPgDb, createPgliteDb, migrate, seedIfEmpty, type Db } from "./db-core";
+import { createPgDb, createPgliteDb, databaseUrl, isPreviewDeploy, migrate, seedIfEmpty, syncReferenceData, type Db } from "./db-core";
 
 export type { Db, Row } from "./db-core";
 
 async function init(): Promise<Db> {
-  if (process.env.DATABASE_URL) {
+  const url = databaseUrl();
+  if (url) {
     // Serverless: one small pool per instance; Supabase's pooler does the fan-in.
-    return createPgDb(process.env.DATABASE_URL, process.env.VERCEL ? 1 : 5);
+    return createPgDb(url, process.env.VERCEL ? 1 : 5);
   }
-  if (process.env.VERCEL) {
-    throw new Error("DATABASE_URL is not set. The embedded database can't run on Vercel; see docs/deploy.md.");
+  if (process.env.VERCEL && !isPreviewDeploy()) {
+    throw new Error("DATABASE_URL is not set. The embedded database can't run in production; see docs/deploy.md.");
   }
-  const db = await createPgliteDb(process.env.PGLITE_DIR ?? path.join(process.cwd(), ".data", "pglite"));
+  // Local dev, or a pull-request preview: a throwaway embedded database with demo data.
+  const dir = isPreviewDeploy() ? "/tmp/cocooked-pglite" : process.env.PGLITE_DIR ?? path.join(process.cwd(), ".data", "pglite");
+  const db = await createPgliteDb(dir);
   await migrate(db);
   await seedIfEmpty(db);
+  await syncReferenceData(db);
   return db;
 }
 

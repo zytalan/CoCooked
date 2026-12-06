@@ -7,7 +7,7 @@
 import crypto from "node:crypto";
 import type { Db, SeedMode } from "@/lib/db-core";
 import { addCookLog, loadAliasIndex, publishRecipe, resolveLines } from "@/lib/write";
-import { seedIngredients } from "./ingredients";
+import { syncIngredients } from "./sync-ingredients";
 import { photoCredit, worldDishes, worldPhotos } from "./world";
 
 const users = [
@@ -248,21 +248,7 @@ const daysAgo = (d: number) => new Date(Date.now() - d * 86_400_000);
  */
 export async function seedDemo(db: Db, mode: Exclude<SeedMode, "none"> = "full") {
   const full = mode === "full";
-  // Ingredients and aliases.
-  const ingId = new Map<string, string>();
-  for (const ing of seedIngredients) {
-    const [{ id }] = await db.query<{ id: string }>(
-      "insert into ingredients (name, category, flags, is_staple) values ($1,$2,$3,$4) returning id",
-      [ing.name, ing.category, ing.flags ?? [], ing.staple ?? false],
-    );
-    ingId.set(ing.name, id);
-  }
-  for (const ing of seedIngredients) {
-    if (ing.parent)
-      await db.query("update ingredients set parent_id = $2 where id = $1", [ingId.get(ing.name), ingId.get(ing.parent)]);
-    for (const a of new Set([ing.name, ...(ing.aliases ?? [])].map((s) => s.toLowerCase())))
-      await db.query("insert into ingredient_aliases (ingredient_id, alias) values ($1,$2)", [ingId.get(ing.name), a]);
-  }
+  await syncIngredients(db);
 
   // Production invite codes must not be guessable: INVITE_CODE, or a random one.
   const inviteCode = full ? "founding-cooks" : (process.env.INVITE_CODE ?? crypto.randomBytes(6).toString("base64url"));

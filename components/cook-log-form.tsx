@@ -2,10 +2,11 @@
 
 import { useActionState } from "react";
 import { logCook } from "@/app/actions";
-import { config } from "@/lib/config";
+import type { CookLogTag } from "@/lib/config";
 import { t } from "@/lib/strings";
+import { PhotoInput } from "./photo-input";
 
-export function CookLogForm({ recipeId }: { recipeId: string }) {
+export function CookLogForm({ recipeId, tags }: { recipeId: string; tags: CookLogTag[] }) {
   const [state, action, pending] = useActionState(logCook, null);
   const today = new Date().toISOString().slice(0, 10);
   return (
@@ -25,7 +26,7 @@ export function CookLogForm({ recipeId }: { recipeId: string }) {
       <fieldset>
         <legend className="label">How was it? (optional)</legend>
         <div className="flex flex-wrap gap-2">
-          {config.cookLogTags.map((tag) => (
+          {tags.map((tag) => (
             <label key={tag} className="chip cursor-pointer has-[:checked]:bg-accent has-[:checked]:text-white">
               <input type="checkbox" name="tags" value={tag} className="sr-only" />
               {t.tag[tag]}
@@ -35,8 +36,9 @@ export function CookLogForm({ recipeId }: { recipeId: string }) {
       </fieldset>
       <div>
         <label className="label" htmlFor="changes_text">What did you change? (optional)</label>
-        <textarea id="changes_text" name="changes_text" rows={3} className="input" placeholder="Used rum instead of Marsala, halved the sugar…" />
+        <textarea id="changes_text" name="changes_text" rows={3} className="input" placeholder="Halved the sugar, used chicken thighs instead of breast…" />
       </div>
+      <PhotoInput id="cook_photo" label="Photo (optional)" hint="Show how yours turned out. Other cooks love seeing real results." />
       <div>
         <label className="label" htmlFor="cooked_on">Cooked on</label>
         <input id="cooked_on" type="date" name="cooked_on" defaultValue={today} max={today} className="input" />

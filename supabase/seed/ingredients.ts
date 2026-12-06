@@ -3,6 +3,9 @@
  * dessert/baking/pantry items with USDA FDC names; this is the first ~70,
  * enough for the seed dishes. Format: name, category, flags, aliases, options.
  */
+import { swapIngredients } from "./ingredients-swaps";
+import { worldIngredients } from "./ingredients-world";
+
 export type SeedIngredient = {
   name: string;
   category: string;
@@ -12,7 +15,7 @@ export type SeedIngredient = {
   staple?: boolean;
 };
 
-export const seedIngredients: SeedIngredient[] = [
+const baseIngredients: SeedIngredient[] = [
   // dairy
   { name: "mascarpone", category: "dairy", flags: ["dairy"], aliases: ["mascarpone cheese"] },
   { name: "heavy cream", category: "dairy", flags: ["dairy"], aliases: ["double cream", "whipping cream", "cream", "heavy whipping cream", "35% cream"] },
@@ -88,3 +91,5 @@ export const seedIngredients: SeedIngredient[] = [
   { name: "coconut oil", category: "fat" },
   { name: "brown butter", category: "fat", flags: ["dairy"], aliases: ["browned butter"], parent: "butter" },
 ];
+
+export const seedIngredients: SeedIngredient[] = [...baseIngredients, ...worldIngredients, ...swapIngredients];

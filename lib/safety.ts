@@ -11,7 +11,15 @@ const ALLERGENS: Record<string, string> = {
   fish: "fish",
   shellfish: "shellfish",
   sesame: "sesame",
+  mustard: "mustard",
+  sulphites: "sulphites",
 };
+
+/** Raw-egg risk: see safetyWarnings. */
+export function hasRawEggRisk(flags: Iterable<string>, recipeTags: string[] = []): boolean {
+  const f = new Set(flags);
+  return f.has("raw_egg_risk") || (f.has("egg_ingredient") && recipeTags.includes("no-bake"));
+}
 
 /**
  * Raw-egg risk: an ingredient flagged `raw_egg_risk`, or an actual egg ingredient
@@ -22,7 +30,7 @@ const ALLERGENS: Record<string, string> = {
 export function safetyWarnings(flagSets: string[][], recipeTags: string[] = []): string[] {
   const flags = new Set(flagSets.flat());
   const out: string[] = [];
-  if (flags.has("raw_egg_risk") || (flags.has("egg_ingredient") && recipeTags.includes("no-bake")))
+  if (hasRawEggRisk(flags, recipeTags))
     out.push(t.safety.raw_egg_risk);
   if (flags.has("alcohol")) out.push(t.safety.alcohol);
   const allergens = Object.entries(ALLERGENS)

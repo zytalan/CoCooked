@@ -12,17 +12,22 @@
     "typecheck": "next typegen && tsc --noEmit",
     "db:reset": "rm -rf .data/pglite",
     "db:setup": "tsx scripts/db-setup.ts",
-    "vercel-build": "npm run db:setup && next build"
+    "vercel-build": "npm run db:setup && next build",
+    "db:backup": "tsx scripts/db-backup.ts",
+    "db:restore": "tsx scripts/db-restore.ts"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.17.0",
     "@electric-sql/pglite": "^0.6.1",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.120.0",
+    "@vercel/analytics": "^2.0.1",
     "next": "16.5.0",
     "pg": "^8.23.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "server-only": "^0.0.1",
+    "sharp": "^0.35.6",
     "zod": "^4.6.7"
   },
   "devDependencies": {

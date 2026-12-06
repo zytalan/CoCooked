@@ -15,6 +15,21 @@ export interface Db {
   transaction<T>(fn: (tx: Db) => Promise<T>): Promise<T>;
 }
 
+/**
+ * Which Postgres this deployment uses. Pull-request previews never use the
+ * live database: on a Vercel preview it's PREVIEW_DATABASE_URL when set,
+ * otherwise nothing, and lib/db.ts gives the preview a throwaway embedded
+ * database with the full demo seed.
+ */
+export function databaseUrl(): string | undefined {
+  if (isPreviewDeploy()) return process.env.PREVIEW_DATABASE_URL || undefined;
+  return process.env.DATABASE_URL || undefined;
+}
+
+export function isPreviewDeploy() {
+  return process.env.VERCEL_ENV === "preview";
+}
+
 export async function createPgliteDb(dataDir: string): Promise<Db> {
   const { PGlite } = await import("@electric-sql/pglite");
   if (dataDir !== "memory://") fs.mkdirSync(dataDir, { recursive: true });
@@ -102,7 +117,7 @@ export function seedMode(): SeedMode {
   const v = process.env.SEED_DEMO;
   if (v === "false" || v === "none") return "none";
   if (v === "full" || v === "starter") return v;
-  return process.env.DATABASE_URL ? "starter" : "full";
+  return databaseUrl() ? "starter" : "full";
 }
 
 export async function seedIfEmpty(db: Db, log: (s: string) => void = () => {}) {
@@ -115,4 +130,10 @@ export async function seedIfEmpty(db: Db, log: (s: string) => void = () => {}) {
   // All or nothing, so a failed seed doesn't leave a half-filled database that later runs skip.
   await db.transaction((tx) => seedDemo(tx, mode));
   log("seeded");
+}
+
+/** Curated reference data (ingredient table) that later deploys extend; see supabase/seed/sync-ingredients.ts. */
+export async function syncReferenceData(db: Db, log: (s: string) => void = () => {}) {
+  const { syncIngredients } = await import("../supabase/seed/sync-ingredients");
+  await db.transaction((tx) => syncIngredients(tx, log));
 }
