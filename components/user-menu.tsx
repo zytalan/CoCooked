@@ -1,14 +1,22 @@
 import Link from "next/link";
 import { signOut } from "@/app/actions";
 import { authMode, currentUser } from "@/lib/auth";
+import { config } from "@/lib/config";
 
 export async function UserMenu() {
   const user = await currentUser();
   if (!user)
     return (
-      <Link href="/signin" className="btn-ghost px-3 py-1">
-        Sign in
-      </Link>
+      <div className="flex items-center gap-2 text-sm">
+        <Link href="/signin" className="btn-ghost px-3 py-1">
+          Sign in
+        </Link>
+        {!config.inviteOnly && (
+          <Link href="/signup" className="btn px-3 py-1">
+            Sign up
+          </Link>
+        )}
+      </div>
     );
   return (
     <div className="flex items-center gap-3 text-sm">

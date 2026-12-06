@@ -100,6 +100,9 @@ test("sign-in never redirects off-site", async ({ page }) => {
 
 test("anyone can sign up without an invite", async ({ page }) => {
   await page.goto("/signin");
+  await page.getByRole("main").getByRole("link", { name: "Sign up" }).click();
+  await expect(page).toHaveURL(/\/signup$/);
+  await expect(page.getByRole("heading", { name: "Create your account" })).toBeVisible();
   await page.getByLabel("Your name").fill("Walk In");
   await page.getByLabel("Pick a username").fill("walk_in");
   await page.getByRole("button", { name: "Create account" }).click();
