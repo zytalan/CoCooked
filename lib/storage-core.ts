@@ -19,17 +19,23 @@ export async function storage() {
   return createClient(creds.url, creds.key, { auth: { persistSession: false, autoRefreshToken: false } }).storage;
 }
 
-/** Creates the public bucket if it doesn't exist yet. Safe to run on every deploy. */
-export async function ensurePhotoBucket(log: (m: string) => void = () => {}) {
+export const BACKUP_BUCKET = "backups";
+
+async function ensureBucket(name: string, opts: { public: boolean; fileSizeLimit: string; allowedMimeTypes?: string[] }, log: (m: string) => void) {
   const s = await storage();
   if (!s) return;
-  const { data } = await s.getBucket(BUCKET);
-  if (data) return;
-  const { error } = await s.createBucket(BUCKET, {
-    public: true,
-    fileSizeLimit: "3MB",
-    allowedMimeTypes: ["image/webp"],
-  });
-  if (error && !/exists/i.test(error.message)) throw new Error(`Could not create photo bucket: ${error.message}`);
-  log(`created storage bucket "${BUCKET}"`);
+  const { data } = await s.getBucket(name);
+  if (data) {
+    if (data.public !== opts.public) throw new Error(`Bucket "${name}" should be ${opts.public ? "public" : "private"}; change it in Supabase → Storage.`);
+    return;
+  }
+  const { error } = await s.createBucket(name, opts);
+  if (error && !/exists/i.test(error.message)) throw new Error(`Could not create bucket "${name}": ${error.message}`);
+  log(`created storage bucket "${name}"`);
+}
+
+/** Creates the public photo bucket and the private backup bucket if missing. Safe to run on every deploy. */
+export async function ensureBuckets(log: (m: string) => void = () => {}) {
+  await ensureBucket(BUCKET, { public: true, fileSizeLimit: "3MB", allowedMimeTypes: ["image/webp"] }, log);
+  await ensureBucket(BACKUP_BUCKET, { public: false, fileSizeLimit: "50MB" }, log);
 }

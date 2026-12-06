@@ -1,8 +1,9 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { dismissReports, markFeedbackDone, moderate, reviewDish, setBlocked } from "@/app/community-actions";
+import { backupNow, dismissReports, markFeedbackDone, moderate, reviewDish, setBlocked } from "@/app/community-actions";
 import { requireUser } from "@/lib/auth";
+import { KEEP, listBackups } from "@/lib/backup";
 import { REPORT_REASONS } from "@/lib/moderation";
 import { getBlockedProfiles, getDishSuggestions, getFeedback, getOpenReports, getRecentActivity } from "@/lib/queries";
 
@@ -40,8 +41,9 @@ function BlockButton({ profileId, label = "Block author" }: { profileId: string;
 export default async function AdminPage() {
   const user = await requireUser("/admin");
   if (user.role !== "admin") redirect("/");
-  const [reports, activity, blocked, suggestions, feedback] = await Promise.all([
+  const [reports, activity, blocked, suggestions, feedback, backups] = await Promise.all([
     getOpenReports(), getRecentActivity(), getBlockedProfiles(), getDishSuggestions(), getFeedback(),
+    listBackups().catch(() => null),
   ]);
   // One card per reported thing.
   const targets = [...new Map(reports.map((r) => [`${r.target_type}:${r.target_id}`, r])).values()];
@@ -158,6 +160,27 @@ export default async function AdminPage() {
             <button className="btn-ghost px-3 py-1">Unblock</button>
           </form>
         ))}
+      </section>
+
+      <section className="flex flex-col gap-3">
+        <h2 className="text-lg font-medium">Backups</h2>
+        <p className="text-sm text-muted">
+          A copy of the whole database is saved every day in a private storage bucket; the newest {KEEP} are kept.
+          Download one now and then and keep it somewhere else too (photos aren&apos;t included).
+        </p>
+        <form action={backupNow}><button className="btn-ghost px-3 py-1">Back up now</button></form>
+        {backups === null && <p className="text-sm text-accent">Couldn&apos;t list backups. Check the storage settings in docs/deploy.md.</p>}
+        {backups?.length === 0 && <p className="text-sm text-muted">No backups yet.</p>}
+        {backups && backups.length > 0 && (
+          <ul className="flex flex-col divide-y divide-line rounded-xl border border-line bg-surface text-sm">
+            {backups.map((b) => (
+              <li key={b.name} className="flex items-center justify-between gap-2 p-3">
+                <a href={`/admin/backups/${b.name}`} className="link" download>{b.name}</a>
+                <span className="text-xs text-muted">{(b.size / 1024).toFixed(0)} KB</span>
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
     </div>
   );

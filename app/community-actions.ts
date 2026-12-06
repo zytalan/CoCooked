@@ -247,3 +247,10 @@ export async function markFeedbackDone(form: FormData) {
   await db.query("update feedback set status = 'done' where id = $1", [id]);
   refresh();
 }
+
+export async function backupNow() {
+  await requireAdmin();
+  const { makeBackup } = await import("@/lib/backup");
+  await makeBackup();
+  refresh();
+}

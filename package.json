@@ -12,7 +12,9 @@
     "typecheck": "next typegen && tsc --noEmit",
     "db:reset": "rm -rf .data/pglite",
     "db:setup": "tsx scripts/db-setup.ts",
-    "vercel-build": "npm run db:setup && next build"
+    "vercel-build": "npm run db:setup && next build",
+    "db:backup": "tsx scripts/db-backup.ts",
+    "db:restore": "tsx scripts/db-restore.ts"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.6.1",

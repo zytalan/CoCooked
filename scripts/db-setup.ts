@@ -4,7 +4,7 @@
  *   DATABASE_URL=... npm run db:setup
  */
 import { createPgDb, migrate, seedIfEmpty, seedMode, syncReferenceData, databaseUrl, isPreviewDeploy } from "../lib/db-core";
-import { ensurePhotoBucket } from "../lib/storage-core";
+import { ensureBuckets } from "../lib/storage-core";
 
 async function main() {
   if (isPreviewDeploy() && !process.env.PREVIEW_DATABASE_URL) {
@@ -27,7 +27,7 @@ async function main() {
   await seedIfEmpty(db, log);
   await syncReferenceData(db, log);
   // Photos still work for reading if this fails, so warn instead of failing the deploy.
-  await ensurePhotoBucket(log).catch((e) => console.warn(`db:setup: WARNING ${e instanceof Error ? e.message : e}`));
+  await ensureBuckets(log).catch((e) => console.warn(`db:setup: WARNING ${e instanceof Error ? e.message : e}`));
   log("done");
   process.exit(0);
 }

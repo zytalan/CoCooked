@@ -60,6 +60,8 @@ You don't need to run any SQL by hand. Tables are created on deploy.
 | `NEXT_PUBLIC_AUTH_GOOGLE` | `1` to show "Continue with Google" | optional |
 | `NEXT_PUBLIC_SITE_URL` | `https://your-domain` once you have a custom domain | optional |
 | `PREVIEW_DATABASE_URL` | Preview scope only: pooler URI of a second Supabase project for pull-request previews. Without it, each preview runs on a throwaway embedded database with demo data | optional |
+| `SUPABASE_SERVICE_ROLE_KEY` (or `SUPABASE_SECRET_KEY`) | Supabase service key, used only on the server to store photos and backups. The Vercel Supabase integration adds it | yes, for photos and backups |
+| `CRON_SECRET` | Production only: a long random string. Vercel sends it to the daily backup job; without it the job refuses to run | yes, for backups |
 | `DATABASE_CA_CERT` | Supabase's CA certificate (Database Settings → SSL) for full TLS verification | optional |
 
 3. Deploy. In the build log you should see `db:setup: applied 0001_core.sql`
@@ -79,7 +81,7 @@ same preview don't share it.
 Photos (cook logs and recipe covers) go to a public Supabase Storage bucket
 named `photos`, which `db:setup` creates on the first deploy using
 `SUPABASE_SERVICE_ROLE_KEY` (or `SUPABASE_SECRET_KEY`). If the build log shows
-`WARNING Could not create photo bucket`, create a public bucket called `photos`
+`WARNING Could not create bucket`, create a public bucket called `photos` (and a private one called `backups`)
 in Supabase → Storage by hand. Every photo is shrunk to 1600px WebP on the
 server, which also strips EXIF (phone GPS position). Previews and local dev
 keep photos on disk instead and serve them from `/media/…`.
@@ -101,6 +103,27 @@ list, one invite, your admin profile, the world starter dishes and the dessert
 dishes, all recipes authored by you, **no fake cooks and no cook logs**. Every
 recipe starts under "Needs cooks". (`full` adds the placeholder cooks and logs
 used in local dev; `none` seeds nothing.)
+
+## Backups
+
+Supabase's free plan keeps no backups, so the site makes its own.
+
+- Every day around 09:00 UTC (`vercel.json` cron → `/api/cron/backup`) the whole
+  database is saved as one gzipped JSON file in the private `backups` bucket.
+  The newest 14 are kept. The daily run also stops Supabase pausing the
+  project for inactivity.
+- Admin → Backups has "Back up now" and a download link for each file. Download
+  one every week or two and keep it somewhere else (a private Drive folder).
+  Never commit backups to the repository: it is public.
+- Photos are not in these files. They stay in the `photos` bucket.
+- `npm run db:backup` with `DATABASE_SETUP_URL` saves a file from your computer.
+
+To restore into a new, empty Supabase project: apply nothing by hand, run
+`DATABASE_SETUP_URL=<session pooler URI> npm run db:restore -- <file>.json.gz`.
+It applies the migrations, refuses to run if any table already has rows, and
+loads every table in one transaction. Sign-in accounts live in Supabase Auth,
+not in the backup: after a restore into a new project, people sign up again
+with the same email and an admin links `profiles.auth_user_id` to the new user.
 
 ## Custom domain
 
