@@ -15,6 +15,26 @@ export interface Db {
   transaction<T>(fn: (tx: Db) => Promise<T>): Promise<T>;
 }
 
+/**
+ * Which Postgres this deployment uses. Pull-request previews must never
+ * write to the live database: on a Vercel preview, PREVIEW_DATABASE_URL is
+ * used when set; otherwise previews read the live database but never migrate
+ * or seed it (scripts/db-setup.ts skips), and server actions refuse writes.
+ */
+export function databaseUrl(): string | undefined {
+  if (isPreviewDeploy()) return process.env.PREVIEW_DATABASE_URL ?? process.env.DATABASE_URL;
+  return process.env.DATABASE_URL;
+}
+
+export function isPreviewDeploy() {
+  return process.env.VERCEL_ENV === "preview";
+}
+
+/** True on a preview that has no database of its own (it's looking at live data, read-only). */
+export function previewIsReadOnly() {
+  return isPreviewDeploy() && !process.env.PREVIEW_DATABASE_URL;
+}
+
 export async function createPgliteDb(dataDir: string): Promise<Db> {
   const { PGlite } = await import("@electric-sql/pglite");
   if (dataDir !== "memory://") fs.mkdirSync(dataDir, { recursive: true });
@@ -102,7 +122,7 @@ export function seedMode(): SeedMode {
   const v = process.env.SEED_DEMO;
   if (v === "false" || v === "none") return "none";
   if (v === "full" || v === "starter") return v;
-  return process.env.DATABASE_URL ? "starter" : "full";
+  return databaseUrl() ? "starter" : "full";
 }
 
 export async function seedIfEmpty(db: Db, log: (s: string) => void = () => {}) {
@@ -115,4 +135,10 @@ export async function seedIfEmpty(db: Db, log: (s: string) => void = () => {}) {
   // All or nothing, so a failed seed doesn't leave a half-filled database that later runs skip.
   await db.transaction((tx) => seedDemo(tx, mode));
   log("seeded");
+}
+
+/** Curated reference data (ingredient table) that later deploys extend; see supabase/seed/sync-ingredients.ts. */
+export async function syncReferenceData(db: Db, log: (s: string) => void = () => {}) {
+  const { syncIngredients } = await import("../supabase/seed/sync-ingredients");
+  await db.transaction((tx) => syncIngredients(tx, log));
 }

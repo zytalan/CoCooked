@@ -3,10 +3,14 @@
  * Runs on every Vercel deploy via `vercel-build`; safe to re-run.
  *   DATABASE_URL=... npm run db:setup
  */
-import { createPgDb, migrate, seedIfEmpty, seedMode } from "../lib/db-core";
+import { createPgDb, migrate, seedIfEmpty, seedMode, syncReferenceData, databaseUrl, isPreviewDeploy } from "../lib/db-core";
 
 async function main() {
-  const url = process.env.DATABASE_SETUP_URL ?? process.env.DATABASE_URL;
+  if (isPreviewDeploy() && !process.env.PREVIEW_DATABASE_URL) {
+    console.log("db:setup: preview build without PREVIEW_DATABASE_URL, skipping so the live database is never touched.");
+    return;
+  }
+  const url = process.env.DATABASE_SETUP_URL ?? databaseUrl();
   if (!url) {
     if (process.env.VERCEL) {
       console.error("DATABASE_URL is not set in this Vercel project. See docs/deploy.md.");
@@ -20,6 +24,7 @@ async function main() {
   await migrate(db, log);
   log(`seed mode: ${seedMode()}`);
   await seedIfEmpty(db, log);
+  await syncReferenceData(db, log);
   log("done");
   process.exit(0);
 }

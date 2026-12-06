@@ -107,6 +107,26 @@ export async function getDishBoard(dish: Dish, sort: SortMode = "top") {
   return { recipes: forRanking, ranked: rankedSorted, needsCooks, stats, topId: top?.id ?? null, differences };
 }
 
+/** Per recipe: every flag on its matched ingredients (plus egg_ingredient), and how many lines are unmatched. */
+export async function getRecipeFlags(recipeIds: string[]) {
+  if (!recipeIds.length) return new Map<string, { flags: string[]; unmatched: number }>();
+  const db = await getDb();
+  const rows = await db.query<{ recipe_id: string; flags: string[] | null; unmatched: number }>(
+    `select ri.recipe_id,
+            array_remove(array_agg(distinct f.flag), null) as flags,
+            count(distinct ri.id) filter (where ri.ingredient_id is null)::int as unmatched
+       from recipe_ingredients ri
+       left join ingredients i on i.id = ri.ingredient_id
+       left join lateral unnest(
+         case when i.category = 'egg' then array_append(i.flags, 'egg_ingredient') else coalesce(i.flags, '{}') end
+       ) as f(flag) on true
+      where ri.recipe_id = any($1::uuid[])
+      group by ri.recipe_id`,
+    [recipeIds],
+  );
+  return new Map(rows.map((r) => [r.recipe_id, { flags: r.flags ?? [], unmatched: r.unmatched }]));
+}
+
 export type IngredientLine = {
   position: number;
   ingredient_id: string | null;

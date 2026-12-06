@@ -5,8 +5,8 @@ import { currentUser, requireUser } from "@/lib/auth";
 import { config } from "@/lib/config";
 import { differencesLine } from "@/lib/diff";
 import { ancestry, descendants } from "@/lib/lineage";
-import { formatLine } from "@/lib/ingredient-parser";
 import { getCookLogs, getDish, getDishBoard, getDishRecipesBrief, getRecipe, getRecipeLines, getStoredDiff } from "@/lib/queries";
+import { PREFERENCES } from "@/lib/preferences";
 import { safetyWarnings } from "@/lib/safety";
 import { t } from "@/lib/strings";
 import { getDb } from "@/lib/db";
@@ -35,6 +35,11 @@ export default async function RecipePage({ params, searchParams }: PageProps<"/r
   const meta = new Map(lines.filter((l) => l.ingredient_id).map((l) => [l.ingredient_id!, { flags: l.flags ?? [], category: "" }]));
   const vsParent = storedDiff ? differencesLine(storedDiff, meta, 5) : [];
   const warnings = safetyWarnings(lines.map((l) => l.flags ?? []), recipe.tags);
+  const allFlags = [...new Set(lines.flatMap((l) => l.flags ?? []))];
+  const unmatched = lines.filter((l) => !l.ingredient_id).length;
+  const fitsList = unmatched
+    ? []
+    : PREFERENCES.filter((p) => !p.hides({ flags: allFlags, tags: recipe.tags, unmatched })).map((p) => p.label.toLowerCase());
   const olderRevisionLogs = logs.filter((l) => l.recipe_revision < recipe.revision).length;
 
   return (
@@ -98,11 +103,18 @@ export default async function RecipePage({ params, searchParams }: PageProps<"/r
         )}
       </header>
 
-      {warnings.length > 0 && (
+      {(warnings.length > 0 || unmatched > 0) && (
         <aside className="rounded-xl bg-warn-bg p-4 text-sm text-warn-fg">
-          <ul className="flex flex-col gap-1">{warnings.map((w) => <li key={w}>⚠ {w}</li>)}</ul>
+          <ul className="flex flex-col gap-1">
+            {warnings.map((w) => <li key={w}>⚠ {w}</li>)}
+            {unmatched > 0 && (
+              <li>⚠ {unmatched} ingredient{unmatched === 1 ? "" : "s"} below {unmatched === 1 ? "isn't" : "aren't"} in our ingredient list yet, so {unmatched === 1 ? "it isn't" : "they aren't"} checked for allergens.</li>
+            )}
+          </ul>
+          <p className="mt-2 text-xs opacity-80">Labels come from the ingredient list. Brands differ: check the labels on packaged ingredients.</p>
         </aside>
       )}
+      {fitsList.length > 0 && <p className="-mt-3 text-sm text-muted">Fits: {fitsList.join(" · ")}</p>}
 
       <div className="grid gap-6 sm:grid-cols-[1fr_1.4fr]">
         <section>
@@ -110,9 +122,7 @@ export default async function RecipePage({ params, searchParams }: PageProps<"/r
           <ul className="flex flex-col gap-1 text-sm">
             {lines.map((l) => (
               <li key={l.position}>
-                {l.name
-                  ? formatLine({ quantity: l.quantity, unit: l.unit, name: l.name, prepNote: l.prep_note, isOptional: l.is_optional })
-                  : l.original_text /* unmatched ingredient: show the line as written */}
+                {l.original_text /* as the author wrote it; the matched ingredient drives labels and diffs */}
               </li>
             ))}
           </ul>

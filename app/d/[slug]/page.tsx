@@ -3,7 +3,8 @@ import { notFound } from "next/navigation";
 import { Differences, Stars, UserLink } from "@/components/ui";
 import { requireUser } from "@/lib/auth";
 import { config } from "@/lib/config";
-import { getDish, getDishBoard } from "@/lib/queries";
+import { fitsPreferences, parsePreferences, PREFERENCES, togglePreferenceHref } from "@/lib/preferences";
+import { getDish, getDishBoard, getRecipeFlags } from "@/lib/queries";
 import type { SortMode } from "@/lib/ranking";
 import { t } from "@/lib/strings";
 
@@ -17,6 +18,16 @@ export default async function DishPage({ params, searchParams }: PageProps<"/d/[
   const dish = await getDish(slug);
   if (!dish) notFound();
   const board = await getDishBoard(dish, sort);
+  const prefs = parsePreferences(sp.pref);
+  const flags = await getRecipeFlags(board.recipes.map((r) => r.id));
+  const tagsOf = new Map(board.recipes.map((r) => [r.id, r.tags]));
+  const fits = (id: string) =>
+    fitsPreferences({ flags: flags.get(id)?.flags ?? [], unmatched: flags.get(id)?.unmatched ?? 0, tags: tagsOf.get(id) ?? [] }, prefs);
+  const unchecked = (id: string) => (prefs.length ? flags.get(id)?.unmatched ?? 0 : 0);
+  const ranked = board.ranked.filter((r) => fits(r.id));
+  const needsCooks = board.needsCooks.filter((r) => fits(r.id));
+  const hidden = board.ranked.length + board.needsCooks.length - ranked.length - needsCooks.length;
+  const sortExtra: Record<string, string> = sort === "top" ? {} : { sort };
 
   return (
     <div className="flex flex-col gap-6">
@@ -39,6 +50,32 @@ export default async function DishPage({ params, searchParams }: PageProps<"/d/[
         </div>
       </header>
 
+      <section aria-label="Preferences" className="flex flex-col gap-2">
+        <div className="flex flex-wrap gap-2">
+          {PREFERENCES.map((p) => {
+            const on = prefs.includes(p.id);
+            return (
+              <Link
+                key={p.id}
+                href={togglePreferenceHref(`/d/${slug}`, prefs, p.id, sortExtra)}
+                aria-pressed={on}
+                className={`chip ${on ? "bg-accent text-white" : "hover:bg-accent-soft"}`}
+                scroll={false}
+              >
+                {on ? "✓ " : ""}{p.label}
+              </Link>
+            );
+          })}
+        </div>
+        {prefs.length > 0 && (
+          <p className="text-sm text-muted">
+            {hidden === 0 ? "Every version fits." : `${hidden} version${hidden === 1 ? "" : "s"} hidden.`}{" "}
+            Based on the ingredient list; check labels on packaged ingredients.{" "}
+            <Link href={sort === "top" ? `/d/${slug}` : `/d/${slug}?sort=${sort}`} className="link" scroll={false}>Clear</Link>
+          </p>
+        )}
+      </section>
+
       <form action={`/d/${slug}/compare`} className="flex flex-col gap-3">
         <div className="flex items-center justify-between gap-2">
           <h2 className="text-lg font-medium">Ranked by cooks</h2>
@@ -46,7 +83,7 @@ export default async function DishPage({ params, searchParams }: PageProps<"/d/[
             {SORTS.map((s) => (
               <Link
                 key={s}
-                href={`/d/${slug}?sort=${s}`}
+                href={`/d/${slug}?${new URLSearchParams({ sort: s, ...(prefs.length ? { pref: prefs.join(",") } : {}) })}`}
                 className={`rounded-full px-3 py-1 ${s === sort ? "bg-accent text-white" : "hover:bg-accent-soft"}`}
               >
                 {t.sort[s]}
@@ -54,11 +91,15 @@ export default async function DishPage({ params, searchParams }: PageProps<"/d/[
             ))}
           </nav>
         </div>
-        {board.ranked.length === 0 && (
-          <p className="text-sm text-muted">No version has {config.ranking.needsCooksBelow} cooks yet.</p>
+        {ranked.length === 0 && (
+          <p className="text-sm text-muted">
+            {board.ranked.length === 0
+              ? `No version has ${config.ranking.needsCooksBelow} cooks yet.`
+              : "No ranked version fits these preferences yet."}
+          </p>
         )}
         <ol className="flex flex-col gap-2">
-          {board.ranked.map((r, i) => {
+          {ranked.map((r, i) => {
             const s = board.stats.get(r.id)!;
             return (
               <li key={r.id} className="card flex gap-3">
@@ -80,6 +121,7 @@ export default async function DishPage({ params, searchParams }: PageProps<"/d/[
                   ) : (
                     <Differences items={board.differences.get(r.id)} />
                   )}
+                  <Unchecked n={unchecked(r.id)} />
                 </div>
               </li>
             );
@@ -89,7 +131,10 @@ export default async function DishPage({ params, searchParams }: PageProps<"/d/[
         <h2 className="mt-4 text-lg font-medium">{t.needsCooks}</h2>
         <p className="-mt-2 text-sm text-muted">{t.needsCooksHint(config.ranking.needsCooksBelow)}</p>
         <ul className="flex flex-col gap-2">
-          {board.needsCooks.map((r) => {
+          {needsCooks.length === 0 && board.needsCooks.length > 0 && (
+            <li className="text-sm text-muted">None of these fit your preferences.</li>
+          )}
+          {needsCooks.map((r) => {
             const s = board.stats.get(r.id)!;
             return (
               <li key={r.id} className="card flex gap-3">
@@ -101,6 +146,7 @@ export default async function DishPage({ params, searchParams }: PageProps<"/d/[
                   </div>
                   <p className="text-sm text-muted">by <UserLink username={r.author_username} name={r.author_name} /></p>
                   <Differences items={board.differences.get(r.id)} />
+                  <Unchecked n={unchecked(r.id)} />
                 </div>
               </li>
             );
@@ -112,4 +158,9 @@ export default async function DishPage({ params, searchParams }: PageProps<"/d/[
       </form>
     </div>
   );
+}
+
+function Unchecked({ n }: { n: number }) {
+  if (!n) return null;
+  return <p className="text-xs text-muted">{n} ingredient{n === 1 ? "" : "s"} we couldn&apos;t check: read the list before you cook.</p>;
 }

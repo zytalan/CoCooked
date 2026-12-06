@@ -48,17 +48,21 @@ export const config = {
   /** D8: UI locale. Strings live in lib/strings.ts. */
   locale: "en",
 
-  /** F8: the fixed set of taste tags on a cook log. */
+  /**
+   * F8: taste tags on a cook log. Sweet dishes (category "dessert") get the
+   * sweet set, everything else the savoury set; both get the common tags.
+   */
+  cookLogTagSets: {
+    sweet: ["sweeter", "less_sweet", "boozier", "less_boozy"],
+    savoury: ["saltier", "less_salty", "spicier", "milder", "crispier", "saucier"],
+    common: ["richer", "lighter", "easier", "harder", "would_cook_again"],
+  },
+
+  /** Every tag a cook log may carry (validation). */
   cookLogTags: [
-    "sweeter",
-    "less_sweet",
-    "boozier",
-    "less_boozy",
-    "richer",
-    "lighter",
-    "easier",
-    "harder",
-    "would_cook_again",
+    "sweeter", "less_sweet", "boozier", "less_boozy",
+    "saltier", "less_salty", "spicier", "milder", "crispier", "saucier",
+    "richer", "lighter", "easier", "harder", "would_cook_again",
   ] as const,
 
   /** D3: fixed unit list. No conversion or scaling in Stage 1. */
@@ -67,3 +71,10 @@ export const config = {
 
 export type CookLogTag = (typeof config.cookLogTags)[number];
 export type Unit = (typeof config.units)[number];
+
+/** Taste tags offered for a dish category. */
+export function cookLogTagsFor(category: string | null | undefined): CookLogTag[] {
+  const sets = config.cookLogTagSets;
+  const first = category === "dessert" ? sets.sweet : sets.savoury;
+  return [...first, ...sets.common] as CookLogTag[];
+}

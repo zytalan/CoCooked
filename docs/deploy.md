@@ -59,10 +59,19 @@ You don't need to run any SQL by hand. Tables are created on deploy.
 | `INVITE_CODE` | an invite code, e.g. a few random words. Sign-up is open to anyone (`config.inviteOnly = false`), so invites only record who brought whom; they're required only if you turn `inviteOnly` back on | optional |
 | `NEXT_PUBLIC_AUTH_GOOGLE` | `1` to show "Continue with Google" | optional |
 | `NEXT_PUBLIC_SITE_URL` | `https://your-domain` once you have a custom domain | optional |
+| `PREVIEW_DATABASE_URL` | Preview scope only: pooler URI of a second, throwaway Supabase project. Without it, pull-request previews read the live database but never migrate, seed or write to it | optional |
 | `DATABASE_CA_CERT` | Supabase's CA certificate (Database Settings → SSL) for full TLS verification | optional |
 
 3. Deploy. In the build log you should see `db:setup: applied 0001_core.sql`
-   … `seeded` … `done`. Later deploys only apply new migrations.
+   … `seeded` … `ingredients: …` … `done`. Later deploys only apply new
+   migrations and sync the curated ingredient table
+   (`supabase/seed/ingredients*.ts`): new ingredients and aliases are added
+   and every recipe line is re-matched, so safety labels stay current.
+
+Pull-request previews (`VERCEL_ENV=preview`) never touch the live database:
+`db:setup` skips, and the app refuses writes, unless `PREVIEW_DATABASE_URL`
+points at a separate database. A preview of a branch with a new migration
+may show errors until it has its own database; production is unaffected.
 
 `INVITE_CODE` and the seed are only used on the first deploy, when the
 database is empty. To change the invite later, edit the `invites` table in

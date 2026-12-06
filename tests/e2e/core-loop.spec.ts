@@ -108,3 +108,13 @@ test("anyone can sign up without an invite", async ({ page }) => {
   await page.getByRole("button", { name: "Create account" }).click();
   await expect(page.getByRole("banner").getByRole("link", { name: "Walk In" })).toBeVisible();
 });
+
+test("world dishes show allergen labels and preference chips filter versions", async ({ page }) => {
+  await page.goto("/d/kung-pao-chicken");
+  await page.getByRole("link", { name: "No nuts or peanuts" }).click();
+  await expect(page.getByText("1 version hidden.")).toBeVisible();
+  await page.goto("/d/kung-pao-chicken");
+  await page.getByRole("link", { name: "Home-style Kung Pao chicken" }).click();
+  await expect(page.getByText(/Allergens: .*peanuts/)).toBeVisible();
+  await expect(page.getByText("Contains alcohol.")).toBeVisible();
+});
