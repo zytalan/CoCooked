@@ -3,10 +3,13 @@
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { currentUser, requireUser, safeNext } from "@/lib/auth";
+import { deleteSignIn } from "@/lib/account";
+import { deleteAccountData } from "@/lib/account-core";
+import { currentUser, requireUser, safeNext, signOutEverywhere } from "@/lib/auth";
 import { config } from "@/lib/config";
 import { getDb } from "@/lib/db";
 import { canPost, REPORT_REASONS } from "@/lib/moderation";
+import { deletePhoto } from "@/lib/storage";
 
 export type FormState = { error?: string; ok?: boolean } | null;
 
@@ -261,7 +264,7 @@ export async function toggleFollow(form: FormData) {
   const username = z.string().regex(/^[a-z0-9_]{3,24}$/).parse(form.get("username"));
   const user = await requireUser(`/u/${username}`);
   const db = await getDb();
-  const [target] = await db.query<{ id: string }>("select id from profiles where username = $1 and status <> 'blocked'", [username]);
+  const [target] = await db.query<{ id: string }>("select id from profiles where username = $1 and status = 'active'", [username]);
   if (!target || target.id === user.id) return;
   const [me] = await db.query<{ status: string }>("select status from profiles where id = $1", [user.id]);
   if (me?.status === "blocked") return;
@@ -330,4 +333,21 @@ export async function importRecipe(prev: ImportState, form: FormData): Promise<I
   const recipe = ai ?? parseByRules(text);
   if (!recipe.ingredients.length && !recipe.steps.length) return { error: "We couldn't find ingredients or steps in that text." };
   return { recipe, n: (prev.n ?? 0) + 1 };
+}
+
+/** Delete my account (roadmap item 17). See lib/account-core.ts for what goes and what stays. */
+export async function deleteAccount(_: FormState, form: FormData): Promise<FormState> {
+  const user = await requireUser("/account");
+  if (user.role === "admin") return { error: "The site owner's account can't be deleted from here." };
+  const typed = String(form.get("confirm") ?? "").trim().replace(/^@/, "").toLowerCase();
+  if (typed !== user.username) return { error: `Type your username, ${user.username}, to confirm.` };
+  const { photoKeys, authUserId } = await deleteAccountData(await getDb(), user.id);
+  await Promise.all(photoKeys.map((k) => deletePhoto(k)));
+  try {
+    await signOutEverywhere();
+  } catch {
+    // The session is useless now anyway: no profile points at it.
+  }
+  if (authUserId) await deleteSignIn(authUserId);
+  redirect("/goodbye");
 }

@@ -21,11 +21,12 @@ export default async function ProfilePage({ params }: PageProps<"/u/[username]">
       <header>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h1 className="text-2xl font-semibold">{profile.display_name}</h1>
-          {me && me.id !== profile.id && <FollowButton username={profile.username} following={follow.i_follow} />}
-          {!me && <Link href={`/signin?next=/u/${profile.username}`} className="btn-ghost px-3 py-1">Follow</Link>}
+          {me && me.id !== profile.id && profile.status !== "deleted" && <FollowButton username={profile.username} following={follow.i_follow} />}
+          {!me && profile.status !== "deleted" && <Link href={`/signin?next=/u/${profile.username}`} className="btn-ghost px-3 py-1">Follow</Link>}
         </div>
         <p className="text-sm text-muted">@{profile.username} · {follow.followers} follower{follow.followers === 1 ? "" : "s"} · following {follow.following}</p>
         {profile.bio && <p className="mt-2">{profile.bio}</p>}
+        {profile.status === "deleted" && <p className="mt-2 text-sm text-muted">This cook deleted their account. Their published recipes stay up.</p>}
         <p className="mt-3 text-sm">
           Their versions inspired <strong>{t.forks(credit.forks_inspired)}</strong> and{" "}
           <strong>{t.cooks(credit.cooks_inspired)}</strong> on those forks.
