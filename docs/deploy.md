@@ -76,6 +76,14 @@ you can try posting, reporting and moderating without touching real data.
 Data there disappears when Vercel recycles the server, and two servers of the
 same preview don't share it.
 
+Photos (cook logs and recipe covers) go to a public Supabase Storage bucket
+named `photos`, which `db:setup` creates on the first deploy using
+`SUPABASE_SERVICE_ROLE_KEY` (or `SUPABASE_SECRET_KEY`). If the build log shows
+`WARNING Could not create photo bucket`, create a public bucket called `photos`
+in Supabase → Storage by hand. Every photo is shrunk to 1600px WebP on the
+server, which also strips EXIF (phone GPS position). Previews and local dev
+keep photos on disk instead and serve them from `/media/…`.
+
 `INVITE_CODE` and the seed are only used on the first deploy, when the
 database is empty. To change the invite later, edit the `invites` table in
 Supabase's Table Editor.

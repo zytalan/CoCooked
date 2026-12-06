@@ -1,6 +1,7 @@
 "use server";
 
 import { cookies, headers } from "next/headers";
+import { deletePhoto, savePhotoFrom } from "@/lib/storage";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { authMode, currentIdentity, currentUser, devAuthAllowed, INVITE_COOKIE, NEXT_COOKIE, requireUser, safeNext, setDevSession, signOutEverywhere } from "@/lib/auth";
@@ -220,6 +221,8 @@ export async function logCook(_: unknown, form: FormData) {
   if (blocked) return { error: blocked };
   const [r] = await db.query<{ status: string }>("select status from recipes where id = $1", [parsed.data.recipe_id]);
   if (r?.status !== "published") return { error: "Recipe not found." };
+  const photo = await savePhotoFrom(form, "photo", "cook");
+  if ("error" in photo) return { error: photo.error };
   await addCookLog(db, {
     recipeId: parsed.data.recipe_id,
     userId: user.id,
@@ -227,6 +230,7 @@ export async function logCook(_: unknown, form: FormData) {
     tags,
     changesText: parsed.data.changes_text || null,
     cookedOn: parsed.data.cooked_on || null,
+    photoPath: photo.key,
   });
   redirect(`/r/${parsed.data.recipe_id}?logged=1`);
 }
@@ -300,6 +304,8 @@ export async function saveRecipe(_: EditorState, form: FormData): Promise<Editor
   const { d, db } = p;
   const blocked = await canPost(db, user, "recipe");
   if (blocked) return { error: blocked };
+  const photo = await savePhotoFrom(form, "photo", "recipe");
+  if ("error" in photo) return { error: photo.error };
   const fieldsBase = {
     title: d.title,
     summary: d.summary,
@@ -315,25 +321,29 @@ export async function saveRecipe(_: EditorState, form: FormData): Promise<Editor
     // A first-generation version of a dish (no parent): family recipes don't start as forks.
     const [dish] = await db.query<{ status: string; created_by: string | null }>("select status, created_by from dishes where id = $1", [d.source_id]);
     const mayPost = dish && (dish.status === "active" || (dish.status === "requested" && (dish.created_by === user.id || user.role === "admin")));
-    if (!mayPost) return { error: "Dish not found." };
-    const id = await publishRecipe(db, { ...fieldsBase, dishId: d.source_id, parentId: null, authorId: user.id });
+    if (!mayPost) { await deletePhoto(photo.key); return { error: "Dish not found." }; }
+    const id = await publishRecipe(db, { ...fieldsBase, photoPath: photo.key, dishId: d.source_id, parentId: null, authorId: user.id });
     redirect(`/r/${id}`);
   }
-  const [src] = await db.query<{ dish_id: string; author_id: string; status: string }>(
-    "select dish_id, author_id, status from recipes where id = $1",
+  const [src] = await db.query<{ dish_id: string; author_id: string; status: string; photo_path: string | null }>(
+    "select dish_id, author_id, status, photo_path from recipes where id = $1",
     [d.source_id],
   );
-  if (!src || src.status !== "published") return { error: "Recipe not found." };
+  if (!src || src.status !== "published") { await deletePhoto(photo.key); return { error: "Recipe not found." }; }
 
   const fields = fieldsBase;
 
   let id = d.source_id;
   if (d.mode === "edit") {
-    if (!config.allowRecipeEdits) return { error: "Editing is turned off." };
-    if (src.author_id !== user.id) return { error: "Only the author can edit this version. Fork it instead." };
-    await updateRecipe(db, d.source_id, fields);
+    if (!config.allowRecipeEdits) { await deletePhoto(photo.key); return { error: "Editing is turned off." }; }
+    if (src.author_id !== user.id) { await deletePhoto(photo.key); return { error: "Only the author can edit this version. Fork it instead." }; }
+    const removing = form.get("remove_photo") === "on";
+    const photoPath = photo.key ?? (removing ? null : undefined);
+    await updateRecipe(db, d.source_id, { ...fields, photoPath });
+    if (photoPath !== undefined && src.photo_path) await deletePhoto(src.photo_path);
   } else {
-    id = await publishRecipe(db, { ...fields, dishId: src.dish_id, parentId: d.source_id, authorId: user.id });
+    // A fork starts without a photo: the parent's photo shows someone else's cook.
+    id = await publishRecipe(db, { ...fields, photoPath: photo.key, dishId: src.dish_id, parentId: d.source_id, authorId: user.id });
   }
   redirect(`/r/${id}`);
 }

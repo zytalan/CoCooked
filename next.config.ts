@@ -13,6 +13,10 @@ const nextConfig: NextConfig = {
       "./node_modules/@electric-sql/pglite/dist/*.{wasm,data,js,cjs}",
     ],
   },
+  experimental: {
+    // Photo uploads (lib/storage.ts). The browser shrinks photos first; this is the ceiling.
+    serverActions: { bodySizeLimit: "9mb" },
+  },
   turbopack: {
     rules: {
       "*.css": {

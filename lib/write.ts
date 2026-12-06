@@ -38,6 +38,8 @@ export type RecipeInput = {
   tags: string[];
   sourceNote: string | null;
   lines: ResolvedLine[];
+  /** Storage key (lib/storage.ts). On update, `undefined` keeps the current photo. */
+  photoPath?: string | null;
   publishedAt?: Date;
 };
 
@@ -92,13 +94,13 @@ export async function publishRecipe(db: Db, input: RecipeInput): Promise<string>
     }
     const [{ id }] = await tx.query<{ id: string }>(
       `insert into recipes (dish_id, parent_id, author_id, title, summary, servings, total_minutes,
-                            difficulty, steps, tags, source_note, licence, status, published_at, updated_at, created_at)
-       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,'published',$13,$13,$13) returning id`,
+                            difficulty, steps, tags, source_note, licence, status, published_at, updated_at, created_at, photo_path)
+       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,'published',$13,$13,$13,$14) returning id`,
       [
         input.dishId, input.parentId, input.authorId, input.title, input.summary, input.servings,
         input.totalMinutes, input.difficulty,
         JSON.stringify(input.steps.map((text, i) => ({ n: i + 1, text }))),
-        input.tags, input.sourceNote, config.recipeLicence.id, input.publishedAt ?? new Date(),
+        input.tags, input.sourceNote, config.recipeLicence.id, input.publishedAt ?? new Date(), input.photoPath ?? null,
       ],
     );
     await writeLines(tx, id, input.lines);
@@ -112,11 +114,13 @@ export async function updateRecipe(db: Db, recipeId: string, input: Omit<RecipeI
   await db.transaction(async (tx) => {
     await tx.query(
       `update recipes set title=$2, summary=$3, servings=$4, total_minutes=$5, difficulty=$6,
-              steps=$7, tags=$8, source_note=$9, revision = revision + 1, updated_at = now()
+              steps=$7, tags=$8, source_note=$9, revision = revision + 1, updated_at = now(),
+              photo_path = case when $10::boolean then $11::text else photo_path end
         where id = $1`,
       [
         recipeId, input.title, input.summary, input.servings, input.totalMinutes, input.difficulty,
         JSON.stringify(input.steps.map((text, i) => ({ n: i + 1, text }))), input.tags, input.sourceNote,
+        input.photoPath !== undefined, input.photoPath ?? null,
       ],
     );
     await writeLines(tx, recipeId, input.lines);
@@ -128,13 +132,13 @@ export async function updateRecipe(db: Db, recipeId: string, input: Omit<RecipeI
 
 export async function addCookLog(
   db: Db,
-  log: { recipeId: string; userId: string; rating: number; tags: string[]; changesText: string | null; cookedOn: string | null; createdAt?: Date },
+  log: { recipeId: string; userId: string; rating: number; tags: string[]; changesText: string | null; cookedOn: string | null; photoPath?: string | null; createdAt?: Date },
 ) {
   const [r] = await db.query<{ revision: number }>("select revision from recipes where id = $1", [log.recipeId]);
   if (!r) throw new Error("Recipe not found");
   await db.query(
-    `insert into cook_logs (recipe_id, user_id, recipe_revision, rating, tags, changes_text, cooked_on, created_at)
-     values ($1,$2,$3,$4,$5,$6,coalesce($7::date, current_date),$8)`,
-    [log.recipeId, log.userId, r.revision, log.rating, log.tags, log.changesText, log.cookedOn, log.createdAt ?? new Date()],
+    `insert into cook_logs (recipe_id, user_id, recipe_revision, rating, tags, changes_text, cooked_on, created_at, photo_path)
+     values ($1,$2,$3,$4,$5,$6,coalesce($7::date, current_date),$8,$9)`,
+    [log.recipeId, log.userId, r.revision, log.rating, log.tags, log.changesText, log.cookedOn, log.createdAt ?? new Date(), log.photoPath ?? null],
   );
 }

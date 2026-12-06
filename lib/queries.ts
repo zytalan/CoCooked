@@ -36,6 +36,7 @@ export type RecipeRow = {
   steps: { n: number; text: string }[];
   tags: string[];
   source_note: string | null;
+  photo_path: string | null;
   licence: string;
   status: string;
   revision: number;
@@ -45,7 +46,7 @@ export type RecipeRow = {
 
 const RECIPE_COLS = `r.id, r.dish_id, r.parent_id, r.author_id, p.username as author_username,
   p.display_name as author_name, r.title, r.summary, r.servings, r.total_minutes, r.difficulty,
-  r.steps, r.tags, r.source_note, r.licence, r.status, r.revision, r.published_at, r.updated_at`;
+  r.steps, r.tags, r.source_note, r.photo_path, r.licence, r.status, r.revision, r.published_at, r.updated_at`;
 
 export async function listDishes() {
   const db = await getDb();
@@ -181,9 +182,9 @@ export async function getCookLogs(recipeId: string) {
   const db = await getDb();
   return db.query<{
     id: string; rating: number; tags: string[]; changes_text: string | null; cooked_on: string;
-    recipe_revision: number; username: string; display_name: string; user_id: string;
+    recipe_revision: number; username: string; display_name: string; user_id: string; photo_path: string | null;
   }>(
-    `select c.id, c.rating, c.tags, c.changes_text, c.cooked_on::text as cooked_on, c.recipe_revision,
+    `select c.id, c.rating, c.tags, c.changes_text, c.cooked_on::text as cooked_on, c.recipe_revision, c.photo_path,
             p.username, p.display_name, c.user_id
        from cook_logs c join profiles p on p.id = c.user_id
       where c.recipe_id = $1 and c.status = 'visible' order by c.created_at desc`,
@@ -478,8 +479,8 @@ export async function getMyPendingDishes(userId: string) {
 export async function getHomeActivity() {
   const db = await getDb();
   const [cooks, versions] = await Promise.all([
-    db.query<{ id: string; rating: number; changes_text: string | null; cooked_on: string; recipe_id: string; title: string; dish_name: string; display_name: string; username: string }>(
-      `select l.id, l.rating, l.changes_text, l.cooked_on::text as cooked_on, r.id as recipe_id, r.title, d.name as dish_name, p.display_name, p.username
+    db.query<{ id: string; rating: number; changes_text: string | null; cooked_on: string; recipe_id: string; title: string; dish_name: string; display_name: string; username: string; photo_path: string | null }>(
+      `select l.id, l.rating, l.changes_text, l.cooked_on::text as cooked_on, l.photo_path, r.id as recipe_id, r.title, d.name as dish_name, p.display_name, p.username
          from cook_logs l join recipes r on r.id = l.recipe_id join dishes d on d.id = r.dish_id join profiles p on p.id = l.user_id
         where l.status = 'visible' and r.status = 'published' and d.status = 'active'
         order by l.created_at desc limit 6`,

@@ -1,4 +1,5 @@
 import "server-only";
+import { photoUrl } from "./storage";
 import { getRecipeLines, type RecipeRow } from "./queries";
 
 export async function editorDefaultsFor(recipe: RecipeRow) {
@@ -14,5 +15,6 @@ export async function editorDefaultsFor(recipe: RecipeRow) {
     ingredients: lines.map((l) => l.original_text).join("\n"),
     steps: recipe.steps.map((s) => s.text).join("\n"),
     sourceNote: recipe.source_note ?? "",
+    photo: photoUrl(recipe.photo_path),
   };
 }

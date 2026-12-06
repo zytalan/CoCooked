@@ -13,3 +13,8 @@ export function isoDuration(minutes: number | null | undefined): string | undefi
   const h = Math.floor(minutes / 60), m = minutes % 60;
   return `PT${h ? `${h}H` : ""}${m ? `${m}M` : ""}`;
 }
+
+/** Site-relative paths become absolute; full URLs (e.g. Supabase Storage) pass through. */
+export function absoluteUrl(pathOrUrl: string): string {
+  return /^https?:\/\//.test(pathOrUrl) ? pathOrUrl : `${siteUrl()}${pathOrUrl}`;
+}

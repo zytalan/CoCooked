@@ -254,3 +254,50 @@ test("link previews, structured data, sitemap and feedback", async ({ page, requ
   await page.goto("/no-such-page");
   await expect(page.getByRole("heading", { name: "Nothing cooking here" })).toBeVisible();
 });
+
+test("photos on cook logs and recipes are shrunk and stripped of location", async ({ page, request }) => {
+  const sharp = (await import("sharp")).default;
+  // A big "phone photo" with EXIF metadata.
+  const big = await sharp({ create: { width: 2400, height: 1800, channels: 3, background: "#c96" } })
+    .jpeg()
+    .withExif({ IFD0: { Make: "TestPhone", Model: "GPS here" } })
+    .toBuffer();
+  const notAPhoto = { name: "notes.jpg", mimeType: "image/jpeg", buffer: Buffer.from("%PDF-1.7 not a photo") };
+
+  await signInAs(page, "sam");
+  await page.goto("/d/panna-cotta");
+  await page.locator("ol, ul").getByRole("link").filter({ hasText: /panna cotta/i }).first().click();
+  await page.getByRole("link", { name: "I cooked it" }).click();
+  await page.getByLabel("5 stars").check({ force: true });
+  await page.locator("#cook_photo").setInputFiles(notAPhoto);
+  await page.getByRole("button", { name: "Log my cook" }).click();
+  await expect(page.getByText("We couldn't read that photo").or(page.getByText("isn't a photo"))).toBeVisible();
+
+  await page.getByLabel("5 stars").check({ force: true });
+  await page.locator("#cook_photo").setInputFiles({ name: "IMG_0001.jpg", mimeType: "image/jpeg", buffer: big });
+  await page.getByRole("button", { name: "Log my cook" }).click();
+  await expect(page.getByText("Cook logged.")).toBeVisible();
+  const cookImg = page.getByRole("img", { name: "Sam's cook" }).first();
+  await expect(cookImg).toBeVisible();
+  const res = await request.get((await cookImg.getAttribute("src"))!);
+  expect(res.headers()["content-type"]).toBe("image/webp");
+  const meta = await sharp(await res.body()).metadata();
+  expect(Math.max(meta.width!, meta.height!)).toBeLessThanOrEqual(1600);
+  expect(meta.exif).toBeUndefined();
+
+  // A version of your own, with a cover photo; then remove it.
+  await page.goto("/d/panna-cotta/new");
+  await page.getByLabel("Title").fill("Sam's honey panna cotta");
+  await page.getByLabel("Ingredients, one per line").fill("500 ml heavy cream\n3 tbsp honey\n2 tsp powdered gelatin");
+  await page.getByLabel("Steps, one per line").fill("Bloom the gelatin.\nWarm cream and honey, stir in gelatin.\nChill until set.");
+  await page.locator("#recipe_photo").setInputFiles({ name: "cover.jpg", mimeType: "image/jpeg", buffer: big });
+  await page.getByRole("button", { name: "Publish my version" }).click();
+  await expect(page.getByRole("heading", { name: "Sam's honey panna cotta" })).toBeVisible();
+  await expect(page.getByRole("img", { name: "Sam's honey panna cotta" })).toBeVisible();
+
+  await page.getByRole("link", { name: "Edit" }).click();
+  await page.getByLabel("Remove current photo").check();
+  await page.getByRole("button", { name: "Save new revision" }).click();
+  await expect(page.getByText("revision 2")).toBeVisible();
+  await expect(page.getByRole("img", { name: "Sam's honey panna cotta" })).toHaveCount(0);
+});

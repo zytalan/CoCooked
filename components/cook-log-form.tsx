@@ -4,6 +4,7 @@ import { useActionState } from "react";
 import { logCook } from "@/app/actions";
 import type { CookLogTag } from "@/lib/config";
 import { t } from "@/lib/strings";
+import { PhotoInput } from "./photo-input";
 
 export function CookLogForm({ recipeId, tags }: { recipeId: string; tags: CookLogTag[] }) {
   const [state, action, pending] = useActionState(logCook, null);
@@ -37,6 +38,7 @@ export function CookLogForm({ recipeId, tags }: { recipeId: string; tags: CookLo
         <label className="label" htmlFor="changes_text">What did you change? (optional)</label>
         <textarea id="changes_text" name="changes_text" rows={3} className="input" placeholder="Halved the sugar, used chicken thighs instead of breast…" />
       </div>
+      <PhotoInput id="cook_photo" label="Photo (optional)" hint="Show how yours turned out. Other cooks love seeing real results." />
       <div>
         <label className="label" htmlFor="cooked_on">Cooked on</label>
         <input id="cooked_on" type="date" name="cooked_on" defaultValue={today} max={today} className="input" />

@@ -5,6 +5,7 @@ import { currentIdentity, currentUser, requireUser } from "@/lib/auth";
 import { config } from "@/lib/config";
 import { getHomeActivity, listDishes } from "@/lib/queries";
 import { Stars } from "@/components/ui";
+import { photoUrl } from "@/lib/storage";
 import { t } from "@/lib/strings";
 
 const COUNTRIES: Record<string, string> = { CN: "China", JP: "Japan", KR: "Korea", US: "USA", IT: "Italy", FR: "France" };
@@ -49,11 +50,17 @@ export default async function Home({ searchParams }: PageProps<"/">) {
               <h2 className="mb-2 font-medium">Just cooked</h2>
               <ul className="flex flex-col gap-2 text-sm">
                 {activity.cooks.map((c) => (
-                  <li key={c.id} className="card py-3">
-                    <Link href={`/u/${c.username}`} className="link">{c.display_name}</Link> cooked{" "}
-                    <Link href={`/r/${c.recipe_id}`} className="font-medium hover:text-accent">{c.title}</Link>{" "}
-                    <Stars value={c.rating} />
-                    {c.changes_text && <p className="mt-1 line-clamp-2 text-muted">“{c.changes_text}”</p>}
+                  <li key={c.id} className="card flex gap-3 py-3">
+                    <div className="flex-1">
+                      <Link href={`/u/${c.username}`} className="link">{c.display_name}</Link> cooked{" "}
+                      <Link href={`/r/${c.recipe_id}`} className="font-medium hover:text-accent">{c.title}</Link>{" "}
+                      <Stars value={c.rating} />
+                      {c.changes_text && <p className="mt-1 line-clamp-2 text-muted">“{c.changes_text}”</p>}
+                    </div>
+                    {c.photo_path && (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={photoUrl(c.photo_path)!} alt="" loading="lazy" className="h-14 w-14 shrink-0 rounded-md object-cover" />
+                    )}
                   </li>
                 ))}
               </ul>

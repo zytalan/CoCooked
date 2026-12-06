@@ -3,6 +3,7 @@
 import { startTransition, useActionState, useRef } from "react";
 import { previewRecipe, saveRecipe, type EditorState } from "@/app/actions";
 import { config } from "@/lib/config";
+import { PhotoInput } from "./photo-input";
 
 export type EditorDefaults = {
   title: string;
@@ -14,6 +15,8 @@ export type EditorDefaults = {
   ingredients: string;
   steps: string;
   sourceNote?: string;
+  /** URL of the current photo (edit mode only). */
+  photo?: string | null;
 };
 
 export function RecipeEditor({ mode, sourceId, defaults }: { mode: "fork" | "edit" | "new"; sourceId: string; defaults: EditorDefaults }) {
@@ -24,10 +27,12 @@ export function RecipeEditor({ mode, sourceId, defaults }: { mode: "fork" | "edi
 
   // Submit by hand instead of <form action>: React resets uncontrolled forms
   // after an action, which would wipe the user's edits after a preview or an error.
-  const run = (action: (fd: FormData) => void) => {
+  const run = (action: (fd: FormData) => void, withPhoto = true) => {
     const form = formRef.current;
     if (!form || !form.reportValidity()) return;
-    startTransition(() => action(new FormData(form)));
+    const fd = new FormData(form);
+    if (!withPhoto) fd.delete("photo"); // a preview doesn't need the photo bytes
+    startTransition(() => action(fd));
   };
 
   return (
@@ -82,6 +87,12 @@ export function RecipeEditor({ mode, sourceId, defaults }: { mode: "fork" | "edi
         <input id="tags" name="tags" className="input" defaultValue={defaults.tags.join(", ")} placeholder="no-bake, alcohol-free" />
         <p className="mt-1 text-xs text-muted">Tag “no-bake” if eggs stay raw, so the safety note shows.</p>
       </div>
+      <PhotoInput
+        id="recipe_photo"
+        label="Photo of your dish (optional)"
+        hint="Your own photo of this version. It shows at the top of the recipe."
+        current={mode === "edit" ? defaults.photo : null}
+      />
       <div>
         <label className="label" htmlFor="source_note">Where&apos;s it from? (optional)</label>
         <input id="source_note" name="source_note" className="input" maxLength={300} defaultValue={defaults.sourceNote ?? ""} placeholder="My grandmother's, adapted from a café in Osaka…" />
@@ -114,7 +125,7 @@ export function RecipeEditor({ mode, sourceId, defaults }: { mode: "fork" | "edi
 
       {error && <p className="text-sm text-accent">{error}</p>}
       <div className="flex gap-2">
-        <button type="button" onClick={() => run(previewAction)} className="btn-ghost" disabled={previewing}>
+        <button type="button" onClick={() => run(previewAction, false)} className="btn-ghost" disabled={previewing}>
           {mode === "new" ? "Check ingredients" : "Preview changes"}
         </button>
         <button className="btn" disabled={saving}>{mode === "fork" ? "Publish fork" : mode === "new" ? "Publish my version" : "Save new revision"}</button>

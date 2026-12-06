@@ -8,6 +8,7 @@ import { config } from "@/lib/config";
 import { fitsPreferences, parsePreferences, PREFERENCES, togglePreferenceHref } from "@/lib/preferences";
 import { canSeeDish, getDish, getDishBoard, getDishQuestions, getRecipeFlags } from "@/lib/queries";
 import type { SortMode } from "@/lib/ranking";
+import { photoUrl } from "@/lib/storage";
 import { t } from "@/lib/strings";
 
 const SORTS: SortMode[] = ["top", "newest", "forked"];
@@ -147,6 +148,7 @@ export default async function DishPage({ params, searchParams }: PageProps<"/d/[
                   )}
                   <Unchecked n={unchecked(r.id)} />
                 </div>
+                <Thumb path={r.photo_path} />
               </li>
             );
           })}
@@ -172,6 +174,7 @@ export default async function DishPage({ params, searchParams }: PageProps<"/d/[
                   <Differences items={board.differences.get(r.id)} />
                   <Unchecked n={unchecked(r.id)} />
                 </div>
+                <Thumb path={r.photo_path} />
               </li>
             );
           })}
@@ -205,4 +208,10 @@ export default async function DishPage({ params, searchParams }: PageProps<"/d/[
 function Unchecked({ n }: { n: number }) {
   if (!n) return null;
   return <p className="text-xs text-muted">{n} ingredient{n === 1 ? "" : "s"} we couldn&apos;t check: read the list before you cook.</p>;
+}
+
+function Thumb({ path }: { path: string | null }) {
+  const src = photoUrl(path);
+  // eslint-disable-next-line @next/next/no-img-element
+  return src ? <img src={src} alt="" loading="lazy" className="h-16 w-16 shrink-0 rounded-md object-cover" /> : null;
 }

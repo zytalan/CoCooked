@@ -12,7 +12,8 @@ import { PREFERENCES } from "@/lib/preferences";
 import { safetyWarnings } from "@/lib/safety";
 import { t } from "@/lib/strings";
 import { getDb } from "@/lib/db";
-import { isoDuration, siteUrl } from "@/lib/site";
+import { absoluteUrl, isoDuration, siteUrl } from "@/lib/site";
+import { photoUrl } from "@/lib/storage";
 
 async function dishFor(recipeDishId: string) {
   const db = await getDb();
@@ -28,6 +29,7 @@ export async function generateMetadata({ params }: PageProps<"/r/[id]">): Promis
   if (dish.status !== "active") return { title: "Recipe not found", robots: { index: false } };
   const diff = await getStoredDiff(id);
   const lines = diff ? await getRecipeLines(id) : [];
+  const cover = photoUrl(recipe.photo_path) ?? dish.hero_photo_path;
   const meta = new Map(lines.filter((l) => l.ingredient_id).map((l) => [l.ingredient_id!, { flags: l.flags ?? [], category: "" }]));
   const changes = diff ? differencesLine(diff, meta, 3) : [];
   const description = [
@@ -39,7 +41,7 @@ export async function generateMetadata({ params }: PageProps<"/r/[id]">): Promis
     title: `${recipe.title} · ${dish.name}`,
     description,
     alternates: { canonical: `/r/${id}` },
-    openGraph: { type: "article", title: recipe.title, description, url: `/r/${id}`, images: dish.hero_photo_path ? [{ url: dish.hero_photo_path, alt: dish.name }] : undefined },
+    openGraph: { type: "article", title: recipe.title, description, url: `/r/${id}`, images: cover ? [{ url: cover, alt: recipe.title }] : undefined },
   };
 }
 
@@ -71,6 +73,8 @@ export default async function RecipePage({ params, searchParams }: PageProps<"/r
   const fitsList = unmatched
     ? []
     : PREFERENCES.filter((p) => !p.hides({ flags: allFlags, tags: recipe.tags, unmatched })).map((p) => p.label.toLowerCase());
+  const ownPhoto = photoUrl(recipe.photo_path);
+  const cover = ownPhoto ?? dish.hero_photo_path;
   const olderRevisionLogs = logs.filter((l) => l.recipe_revision < recipe.revision).length;
 
   // schema.org Recipe for search engines (roadmap item 16). Ratings only from counted cook logs.
@@ -81,7 +85,7 @@ export default async function RecipePage({ params, searchParams }: PageProps<"/r
     description: recipe.summary || dish.description,
     author: { "@type": "Person", name: recipe.author_name, url: `${siteUrl()}/u/${recipe.author_username}` },
     datePublished: recipe.published_at,
-    image: dish.hero_photo_path ? [`${siteUrl()}${dish.hero_photo_path}`] : undefined,
+    image: cover ? [absoluteUrl(cover)] : undefined,
     recipeCategory: dish.category,
     recipeYield: recipe.servings ? `${recipe.servings} servings` : undefined,
     totalTime: isoDuration(recipe.total_minutes),
@@ -108,6 +112,13 @@ export default async function RecipePage({ params, searchParams }: PageProps<"/r
       {sp.logged && <p className="card border-good text-good">Cook logged. Thanks — this is what ranks versions.</p>}
 
       <header className="flex flex-col gap-2">
+        {cover && (
+          <figure>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={cover} alt={ownPhoto ? recipe.title : dish.name} className="aspect-[16/9] w-full rounded-lg object-cover" />
+            {!ownPhoto && <figcaption className="mt-1 text-xs text-muted">Photo of {dish.name}{dish.hero_photo_credit ? ` · ${dish.hero_photo_credit}` : ""}, not this exact version.</figcaption>}
+          </figure>
+        )}
         <h1 className="text-3xl font-semibold">{recipe.title}</h1>
         <p className="text-sm text-muted">
           by <UserLink username={recipe.author_username} name={recipe.author_name} />
@@ -213,6 +224,12 @@ export default async function RecipePage({ params, searchParams }: PageProps<"/r
                 <div className="mt-1 flex flex-wrap gap-1">{l.tags.map((tag) => <span key={tag} className="chip">{t.tag[tag] ?? tag}</span>)}</div>
               )}
               {l.changes_text && <p className="mt-1">Changed: {l.changes_text}</p>}
+              {l.photo_path && (
+                <a href={photoUrl(l.photo_path)!} target="_blank" rel="noopener" className="mt-2 block w-fit">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={photoUrl(l.photo_path)!} alt={`${l.display_name}'s cook`} loading="lazy" className="h-40 w-auto rounded-md object-cover" />
+                </a>
+              )}
               {user?.id !== l.user_id && (
                 <Link href={`/report/cook_log/${l.id}`} className="mt-1 inline-block text-xs text-muted hover:text-accent">Report</Link>
               )}
