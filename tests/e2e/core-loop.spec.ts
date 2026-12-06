@@ -345,3 +345,42 @@ test("make it alcohol-free: a draft fork with swaps filled in", async ({ page })
   await expect(page.getByText("⚠ Contains alcohol.").filter({ visible: true })).toHaveCount(0);
   await expect(page.getByText("untested-swap").filter({ visible: true })).toBeVisible();
 });
+
+test("follow a cook, see their cooks in the feed, join a weekly challenge", async ({ page }) => {
+  // Admin starts a challenge that's on today.
+  await signInAs(page, "alan");
+  await page.goto("/challenges");
+  await page.getByLabel("Title").fill("Brownie week");
+  await page.getByLabel("Dish").selectOption({ label: "Brownies" });
+  await page.getByLabel("Starts").fill(new Date().toISOString().slice(0, 10));
+  await page.getByRole("button", { name: "Start challenge" }).click();
+  await expect(page.getByRole("heading", { name: "Brownie week" })).toBeVisible();
+
+  // Jordan follows Priya.
+  await signInAs(page, "jordan");
+  await page.goto("/u/priya");
+  await page.getByRole("button", { name: "Follow" }).click();
+  await expect(page.getByRole("button", { name: "Following" })).toBeVisible();
+  await expect(page.getByText(/1 follower\b/)).toBeVisible();
+
+  // Priya cooks brownies: it counts toward the challenge.
+  await signInAs(page, "priya");
+  await expect(page.getByText("This week's challenge").filter({ visible: true })).toBeVisible();
+  await page.goto("/d/brownies");
+  await page.locator("ol, ul").getByRole("link").filter({ hasText: /brownie/i }).first().click();
+  await page.getByRole("link", { name: "I cooked it" }).click();
+  await expect(page.getByText(/This cook counts toward/)).toBeVisible();
+  await page.getByLabel("5 stars").check({ force: true });
+  await page.getByLabel("What did you change? (optional)").fill("Extra flaky salt on top.");
+  await page.getByRole("button", { name: "Log my cook" }).click();
+  await expect(page.getByText("Cook logged.")).toBeVisible();
+
+  // Jordan's feed shows it, and so does the challenge page.
+  await signInAs(page, "jordan");
+  await page.getByRole("link", { name: "Feed", exact: true }).filter({ visible: true }).first().click();
+  await expect(page.getByRole("heading", { name: "Your feed" })).toBeVisible();
+  await expect(page.getByText("“Extra flaky salt on top.”").filter({ visible: true })).toBeVisible();
+  await page.getByRole("link", { name: /Brownie week/ }).filter({ visible: true }).click();
+  await expect(page.getByText("“Extra flaky salt on top.”").filter({ visible: true })).toBeVisible();
+  await expect(page.getByText(/[1-9]\d* cooked so far/).filter({ visible: true })).toBeVisible();
+});

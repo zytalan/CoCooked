@@ -254,3 +254,59 @@ export async function backupNow() {
   await makeBackup();
   refresh();
 }
+
+/* ---------- follows and challenges ---------- */
+
+export async function toggleFollow(form: FormData) {
+  const username = z.string().regex(/^[a-z0-9_]{3,24}$/).parse(form.get("username"));
+  const user = await requireUser(`/u/${username}`);
+  const db = await getDb();
+  const [target] = await db.query<{ id: string }>("select id from profiles where username = $1 and status <> 'blocked'", [username]);
+  if (!target || target.id === user.id) return;
+  const [me] = await db.query<{ status: string }>("select status from profiles where id = $1", [user.id]);
+  if (me?.status === "blocked") return;
+  const removed = await db.query("delete from follows where follower_id = $1 and followee_id = $2 returning 1", [user.id, target.id]);
+  if (!removed.length) {
+    const [{ n }] = await db.query<{ n: number }>("select count(*)::int as n from follows where follower_id = $1", [user.id]);
+    if (n >= 1000) return;
+    await db.query("insert into follows (follower_id, followee_id) values ($1, $2) on conflict do nothing", [user.id, target.id]);
+  }
+  refresh();
+}
+
+const challengeForm = z.object({
+  title: z.string().trim().min(3, "Give it a title").max(120),
+  description: z.string().trim().max(1000).default(""),
+  dish_slug: z.string().min(1, "Pick a dish"),
+  starts_on: z.iso.date("Pick a start date"),
+  days: z.coerce.number().int().min(1).max(31).default(7),
+});
+
+export async function createChallenge(_: unknown, form: FormData) {
+  const admin = await requireAdmin();
+  const parsed = challengeForm.safeParse(Object.fromEntries(form));
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
+  const d = parsed.data;
+  const db = await getDb();
+  const [dish] = await db.query<{ id: string }>("select id from dishes where slug = $1 and status = 'active'", [d.dish_slug]);
+  if (!dish) return { error: "Dish not found." };
+  const start = new Date(`${d.starts_on}T00:00:00Z`);
+  const end = new Date(start.getTime() + (d.days - 1) * 86_400_000).toISOString().slice(0, 10);
+  const base = `${slugify(d.title).slice(0, 48) || "challenge"}-${d.starts_on.slice(0, 7)}`;
+  const taken = new Set((await db.query<{ slug: string }>("select slug from challenges where slug like $1", [`${base}%`])).map((r) => r.slug));
+  let slug = base;
+  for (let i = 2; taken.has(slug); i++) slug = `${base}-${i}`;
+  await db.query(
+    "insert into challenges (slug, title, description, dish_id, starts_on, ends_on, created_by) values ($1,$2,$3,$4,$5,$6,$7)",
+    [slug, d.title, d.description, dish.id, d.starts_on, end, admin.id],
+  );
+  redirect(`/challenges/${slug}`);
+}
+
+export async function deleteChallenge(form: FormData) {
+  await requireAdmin();
+  const id = z.uuid().parse(form.get("id"));
+  const db = await getDb();
+  await db.query("delete from challenges where id = $1", [id]);
+  redirect("/challenges");
+}

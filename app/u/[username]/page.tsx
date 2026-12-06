@@ -3,7 +3,8 @@ import { notFound } from "next/navigation";
 import { Stars } from "@/components/ui";
 import { currentUser, requireUser } from "@/lib/auth";
 import { config } from "@/lib/config";
-import { getMyPendingDishes, getProfile } from "@/lib/queries";
+import { getFollowInfo, getMyPendingDishes, getProfile } from "@/lib/queries";
+import { FollowButton } from "@/components/follow-button";
 import { t } from "@/lib/strings";
 
 export default async function ProfilePage({ params }: PageProps<"/u/[username]">) {
@@ -14,11 +15,16 @@ export default async function ProfilePage({ params }: PageProps<"/u/[username]">
   const { profile, recipes, logs, credit } = data;
   const me = await currentUser();
   const pending = me?.id === profile.id ? await getMyPendingDishes(me.id) : [];
+  const follow = await getFollowInfo(profile.id, me?.id ?? null);
   return (
     <div className="flex flex-col gap-6">
       <header>
-        <h1 className="text-2xl font-semibold">{profile.display_name}</h1>
-        <p className="text-sm text-muted">@{profile.username}</p>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h1 className="text-2xl font-semibold">{profile.display_name}</h1>
+          {me && me.id !== profile.id && <FollowButton username={profile.username} following={follow.i_follow} />}
+          {!me && <Link href={`/signin?next=/u/${profile.username}`} className="btn-ghost px-3 py-1">Follow</Link>}
+        </div>
+        <p className="text-sm text-muted">@{profile.username} · {follow.followers} follower{follow.followers === 1 ? "" : "s"} · following {follow.following}</p>
         {profile.bio && <p className="mt-2">{profile.bio}</p>}
         <p className="mt-3 text-sm">
           Their versions inspired <strong>{t.forks(credit.forks_inspired)}</strong> and{" "}

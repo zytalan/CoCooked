@@ -536,3 +536,123 @@ export async function getIngredientInfo() {
   const list = rows.map((r) => ({ ...r, flags: r.flags ?? [] }));
   return { byId: new Map(list.map((i) => [i.id, i])), byName: new Map(list.map((i) => [i.name, i])) };
 }
+
+/* ---------- follows, feed, challenges ---------- */
+
+export async function getFollowInfo(profileId: string, viewerId: string | null) {
+  const db = await getDb();
+  const [r] = await db.query<{ followers: number; following: number; i_follow: boolean }>(
+    `select (select count(*)::int from follows where followee_id = $1) as followers,
+            (select count(*)::int from follows where follower_id = $1) as following,
+            exists (select 1 from follows where follower_id = $2 and followee_id = $1) as i_follow`,
+    [profileId, viewerId],
+  );
+  return r;
+}
+
+export type FeedItem =
+  | { kind: "cook"; id: string; at: string; username: string; display_name: string; recipe_id: string; title: string; dish_name: string; rating: number; changes_text: string | null; photo_path: string | null }
+  | { kind: "version"; id: string; at: string; username: string; display_name: string; recipe_id: string; title: string; dish_name: string; parent_title: string | null; photo_path: string | null };
+
+/** What the people you follow cooked and published lately (visible posts only). */
+export async function getFeed(userId: string, limit = 40): Promise<FeedItem[]> {
+  const db = await getDb();
+  const rows = await db.query<FeedItem>(
+    `select * from (
+       select 'cook' as kind, l.id, l.created_at as at, p.username, p.display_name, r.id as recipe_id, r.title, d.name as dish_name,
+              l.rating, l.changes_text, l.photo_path, null as parent_title
+         from cook_logs l join recipes r on r.id = l.recipe_id join dishes d on d.id = r.dish_id join profiles p on p.id = l.user_id
+        where l.user_id in (select followee_id from follows where follower_id = $1)
+          and l.status = 'visible' and r.status = 'published' and d.status = 'active' and p.status <> 'blocked'
+       union all
+       select 'version', r.id, r.published_at, p.username, p.display_name, r.id, r.title, d.name,
+              null, null, r.photo_path, pr.title
+         from recipes r join dishes d on d.id = r.dish_id join profiles p on p.id = r.author_id
+         left join recipes pr on pr.id = r.parent_id
+        where r.author_id in (select followee_id from follows where follower_id = $1)
+          and r.status = 'published' and d.status = 'active' and p.status <> 'blocked'
+     ) x order by at desc limit $2`,
+    [userId, limit],
+  );
+  return rows;
+}
+
+/** Cooks worth following: most counted cook logs and versions lately, not already followed. */
+export async function getSuggestedCooks(userId: string | null, limit = 6) {
+  const db = await getDb();
+  return db.query<{ id: string; username: string; display_name: string; cooks: number; versions: number }>(
+    `select * from (
+       select p.id, p.username, p.display_name, p.created_at,
+              (select count(*)::int from cook_logs l where l.user_id = p.id and l.status = 'visible') as cooks,
+              (select count(*)::int from recipes r where r.author_id = p.id and r.status = 'published'
+                 and coalesce(r.source_note, '') not ilike '%starter recipe%') as versions
+         from profiles p
+        where p.status <> 'blocked' and p.id is distinct from $1::uuid
+          and not exists (select 1 from follows f where f.follower_id = $1::uuid and f.followee_id = p.id)
+     ) x
+     where cooks + versions > 0
+     order by cooks + versions * 2 desc, created_at
+     limit $2`,
+    [userId, limit],
+  );
+}
+
+export type Challenge = {
+  id: string; slug: string; title: string; description: string; starts_on: string; ends_on: string;
+  dish_id: string; dish_slug: string; dish_name: string; hero_photo_path: string | null; entries: number;
+};
+
+const CHALLENGE_COLS = `c.id, c.slug, c.title, c.description, c.starts_on::text as starts_on, c.ends_on::text as ends_on,
+  c.dish_id, d.slug as dish_slug, d.name as dish_name, d.hero_photo_path,
+  (select count(*)::int from cook_logs l join recipes r on r.id = l.recipe_id
+    where r.dish_id = c.dish_id and l.status = 'visible' and l.cooked_on between c.starts_on and c.ends_on) as entries`;
+
+export async function listChallenges() {
+  const db = await getDb();
+  const rows = await db.query<Challenge>(
+    `select ${CHALLENGE_COLS} from challenges c join dishes d on d.id = c.dish_id order by c.starts_on desc limit 60`,
+  );
+  const today = new Date().toISOString().slice(0, 10);
+  return {
+    current: rows.filter((c) => c.starts_on <= today && c.ends_on >= today),
+    upcoming: rows.filter((c) => c.starts_on > today).reverse(),
+    past: rows.filter((c) => c.ends_on < today),
+  };
+}
+
+export async function getChallenge(slug: string) {
+  const db = await getDb();
+  const [c] = await db.query<Challenge>(`select ${CHALLENGE_COLS} from challenges c join dishes d on d.id = c.dish_id where c.slug = $1`, [slug]);
+  if (!c) return null;
+  const entries = await db.query<{
+    id: string; rating: number; changes_text: string | null; cooked_on: string; photo_path: string | null;
+    recipe_id: string; title: string; username: string; display_name: string;
+  }>(
+    `select l.id, l.rating, l.changes_text, l.cooked_on::text as cooked_on, l.photo_path, r.id as recipe_id, r.title, p.username, p.display_name
+       from cook_logs l join recipes r on r.id = l.recipe_id join profiles p on p.id = l.user_id
+      where r.dish_id = $1 and l.status = 'visible' and r.status = 'published'
+        and l.cooked_on between $2::date and $3::date
+      order by l.created_at desc`,
+    [c.dish_id, c.starts_on, c.ends_on],
+  );
+  // Which version got cooked most during the challenge.
+  const tally = new Map<string, { recipe_id: string; title: string; n: number; sum: number }>();
+  for (const e of entries) {
+    const t = tally.get(e.recipe_id) ?? { recipe_id: e.recipe_id, title: e.title, n: 0, sum: 0 };
+    t.n++;
+    t.sum += e.rating;
+    tally.set(e.recipe_id, t);
+  }
+  const versions = [...tally.values()].sort((a, b) => b.n - a.n || b.sum / b.n - a.sum / a.n);
+  return { challenge: c, entries, versions };
+}
+
+/** Active challenges for a dish (shown on the cook-log form). */
+export async function getActiveChallengesForDish(dishId: string) {
+  const db = await getDb();
+  return db.query<{ slug: string; title: string; ends_on: string }>(
+    `select slug, title, ends_on::text as ends_on from challenges
+      where dish_id = $1 and current_date between starts_on and ends_on`,
+    [dishId],
+  );
+}

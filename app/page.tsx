@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { SearchBox } from "@/components/search-box";
 import { currentIdentity, currentUser, requireUser } from "@/lib/auth";
 import { config } from "@/lib/config";
-import { getHomeActivity, listDishes } from "@/lib/queries";
+import { getHomeActivity, listChallenges, listDishes } from "@/lib/queries";
 import { Stars } from "@/components/ui";
 import { photoUrl } from "@/lib/storage";
 import { t } from "@/lib/strings";
@@ -16,7 +16,7 @@ export default async function Home({ searchParams }: PageProps<"/">) {
   if (!user && (await currentIdentity())) redirect("/welcome");
 
   const { country, error } = await searchParams;
-  const [all, activity] = await Promise.all([listDishes(), getHomeActivity()]);
+  const [all, activity, challenges] = await Promise.all([listDishes(), getHomeActivity(), listChallenges()]);
   const dishes = typeof country === "string" && COUNTRIES[country] ? all.filter((d) => d.country === country) : all;
   return (
     <div className="flex flex-col gap-6">
@@ -29,6 +29,7 @@ export default async function Home({ searchParams }: PageProps<"/">) {
           <p className="flex flex-wrap gap-x-4 text-sm">
             <Link href="/pantry" className="link">Search by what&apos;s in your kitchen →</Link>
             <Link href="/dishes/new" className="link">Missing a dish? Add it</Link>
+            <Link href="/challenges" className="link">Weekly challenges</Link>
           </p>
         </div>
         <nav className="mt-3 flex flex-wrap gap-1 text-sm">
@@ -43,6 +44,16 @@ export default async function Home({ searchParams }: PageProps<"/">) {
           ))}
         </nav>
       </section>
+      {!country && challenges.current.map((c) => (
+        <Link key={c.id} href={`/challenges/${c.slug}`} className="card flex items-center gap-3 hover:border-accent">
+          <span className="flex-1">
+            <span className="block text-xs font-medium uppercase tracking-wide text-accent">This week&apos;s challenge</span>
+            <span className="block font-medium">{c.title}</span>
+            <span className="text-sm text-muted">Cook any version of {c.dish_name} by {c.ends_on} · {c.entries} cooked so far</span>
+          </span>
+          <span aria-hidden className="text-accent">→</span>
+        </Link>
+      ))}
       {!country && (activity.cooks.length > 0 || activity.versions.length > 0) && (
         <div className="grid gap-4 sm:grid-cols-2">
           {activity.cooks.length > 0 && (

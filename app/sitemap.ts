@@ -14,9 +14,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     `select r.id, r.updated_at from recipes r join dishes d on d.id = r.dish_id
       where r.status = 'published' and d.status = 'active'`,
   );
+  const challenges = await db.query<{ slug: string }>("select slug from challenges");
   return [
     { url: `${base}/`, changeFrequency: "daily", priority: 1 },
     { url: `${base}/pantry`, changeFrequency: "weekly", priority: 0.6 },
+    { url: `${base}/challenges`, changeFrequency: "weekly", priority: 0.6 },
+    ...challenges.map((c) => ({ url: `${base}/challenges/${c.slug}`, changeFrequency: "weekly" as const, priority: 0.5 })),
     ...dishes.map((d) => ({ url: `${base}/d/${d.slug}`, lastModified: new Date(d.updated), changeFrequency: "weekly" as const, priority: 0.8 })),
     ...recipes.map((r) => ({ url: `${base}/r/${r.id}`, lastModified: new Date(r.updated_at), changeFrequency: "weekly" as const, priority: 0.7 })),
   ];
