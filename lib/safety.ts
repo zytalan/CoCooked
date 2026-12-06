@@ -14,13 +14,15 @@ const ALLERGENS: Record<string, string> = {
 };
 
 /**
- * Raw-egg risk: an ingredient flagged `raw_egg_risk`, or any egg in a recipe
- * tagged "no-bake" (eggs in a baked brownie are cooked; in tiramisu they are not).
+ * Raw-egg risk: an ingredient flagged `raw_egg_risk`, or an actual egg ingredient
+ * (`egg_ingredient`, added for category "egg") in a recipe tagged "no-bake"
+ * (eggs in a baked brownie are cooked; in tiramisu they are not). Ingredients that
+ * merely contain egg, like ladyfingers, are already baked: allergen only.
  */
 export function safetyWarnings(flagSets: string[][], recipeTags: string[] = []): string[] {
   const flags = new Set(flagSets.flat());
   const out: string[] = [];
-  if (flags.has("raw_egg_risk") || (flags.has("egg") && recipeTags.includes("no-bake")))
+  if (flags.has("raw_egg_risk") || (flags.has("egg_ingredient") && recipeTags.includes("no-bake")))
     out.push(t.safety.raw_egg_risk);
   if (flags.has("alcohol")) out.push(t.safety.alcohol);
   const allergens = Object.entries(ALLERGENS)

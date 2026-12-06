@@ -133,7 +133,8 @@ export async function getRecipeLines(id: string) {
   const db = await getDb();
   const rows = await db.query<IngredientLine>(
     `select ri.position, ri.ingredient_id, i.name, ri.original_text, ri.quantity, ri.unit, ri.prep_note,
-            ri.is_optional, i.flags
+            ri.is_optional,
+            case when i.category = 'egg' then array_append(i.flags, 'egg_ingredient') else i.flags end as flags
        from recipe_ingredients ri left join ingredients i on i.id = ri.ingredient_id
       where ri.recipe_id = $1 order by ri.position`,
     [id],
