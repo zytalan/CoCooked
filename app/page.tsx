@@ -67,7 +67,9 @@ function Intro({ error }: { error: string | null }) {
       </p>
       {error && <p className="text-sm text-accent">{error}</p>}
       <p className="text-sm">
-        <Link href="/signin" className="link">Sign in or create an account</Link>
+        <Link href="/signup" className="link">Create an account</Link>
+        <span className="text-muted"> or </span>
+        <Link href="/signin" className="link">sign in</Link>
         <span className="text-muted"> · free, takes a minute</span>
       </p>
     </section>

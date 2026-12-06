@@ -21,21 +21,16 @@ export function SignInForm({ next = "/" }: { next?: string }) {
 }
 
 /**
- * Supabase mode: email + password (no email sent per sign-in), with an email
- * link as the fallback for forgotten or never-set passwords, and optional Google.
+ * Supabase mode, /signin: email + password (no email sent per sign-in), with an
+ * email link as the fallback for forgotten or never-set passwords, and optional Google.
  * `invite` is carried to /welcome.
  */
 export function EmailSignIn({ invite, next = "/", google }: { invite?: string; next?: string; google: boolean }) {
   const [state, action, pending] = useActionState(passwordAuth, {});
-  if (state.sentTo)
-    return (
-      <p className="text-sm">
-        Almost there: open the link we sent to <strong>{state.sentTo}</strong> to confirm your email. You can close this tab.
-      </p>
-    );
   return (
     <div className="flex flex-col gap-3">
       <form action={action} className="flex flex-col gap-3">
+        <input type="hidden" name="intent" value="signin" />
         {invite && <input type="hidden" name="invite" value={invite} />}
         <input type="hidden" name="next" value={next} />
         <div>
@@ -47,23 +42,61 @@ export function EmailSignIn({ invite, next = "/", google }: { invite?: string; n
           <input id="password" name="password" type="password" className="input" autoComplete="current-password" required />
         </div>
         {state.error && <p className="text-sm text-accent">{state.error}</p>}
-        <div className="flex gap-2">
-          <button className="btn flex-1" name="intent" value="signin" disabled={pending}>Sign in</button>
-          <button className="btn-ghost flex-1" name="intent" value="signup" disabled={pending}>Create account</button>
-        </div>
+        <button className="btn" disabled={pending}>Sign in</button>
       </form>
-      {google && (
-        <form action={signInWithGoogle}>
-          {invite && <input type="hidden" name="invite" value={invite} />}
-          <input type="hidden" name="next" value={next} />
-          <button className="btn-ghost w-full">Continue with Google</button>
-        </form>
-      )}
+      {google && <GoogleButton invite={invite} next={next} />}
       <details className="text-sm">
         <summary className="cursor-pointer text-muted">Forgot your password, or never set one?</summary>
         <div className="mt-3"><MagicLinkForm invite={invite} next={next} /></div>
       </details>
     </div>
+  );
+}
+
+/** Supabase mode, /signup: email + password twice; Supabase emails a confirmation link. */
+export function EmailSignUp({ invite, next = "/", google }: { invite?: string; next?: string; google: boolean }) {
+  const [state, action, pending] = useActionState(passwordAuth, {});
+  if (state.sentTo)
+    return (
+      <p className="text-sm">
+        Almost there: open the link we sent to <strong>{state.sentTo}</strong> to confirm your email. After that
+        you&apos;ll pick a username. You can close this tab.
+      </p>
+    );
+  return (
+    <div className="flex flex-col gap-3">
+      <form action={action} className="flex flex-col gap-3">
+        <input type="hidden" name="intent" value="signup" />
+        {invite && <input type="hidden" name="invite" value={invite} />}
+        <input type="hidden" name="next" value={next} />
+        <div>
+          <label className="label" htmlFor="signup_email">Email</label>
+          <input id="signup_email" name="email" type="email" className="input" autoComplete="email" required />
+        </div>
+        <div>
+          <label className="label" htmlFor="signup_password">Password</label>
+          <input id="signup_password" name="password" type="password" className="input" autoComplete="new-password" minLength={8} required />
+          <p className="mt-1 text-xs text-muted">At least 8 characters.</p>
+        </div>
+        <div>
+          <label className="label" htmlFor="signup_password_again">Type it again</label>
+          <input id="signup_password_again" name="password_again" type="password" className="input" autoComplete="new-password" minLength={8} required />
+        </div>
+        {state.error && <p className="text-sm text-accent">{state.error}</p>}
+        <button className="btn" disabled={pending}>Create account</button>
+      </form>
+      {google && <GoogleButton invite={invite} next={next} />}
+    </div>
+  );
+}
+
+function GoogleButton({ invite, next }: { invite?: string; next: string }) {
+  return (
+    <form action={signInWithGoogle}>
+      {invite && <input type="hidden" name="invite" value={invite} />}
+      <input type="hidden" name="next" value={next} />
+      <button className="btn-ghost w-full">Continue with Google</button>
+    </form>
   );
 }
 

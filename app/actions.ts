@@ -129,6 +129,7 @@ export async function passwordAuth(_: unknown, form: FormData): Promise<EmailAut
     })
     .safeParse({ email: String(form.get("email") ?? "").trim().toLowerCase(), password: String(form.get("password") ?? "") });
   if (!parsed.success) return { error: parsed.error.issues[0].message };
+  if (signUp && form.get("password_again") !== parsed.data.password) return { error: "The two passwords don't match." };
   await rememberInvite(form);
   const supabase = await supabaseServer();
   if (signUp) {
