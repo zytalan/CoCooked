@@ -25,8 +25,12 @@ describe("lineage", () => {
 
 describe("safetyWarnings", () => {
   it("warns about raw egg only for no-bake recipes", () => {
-    expect(safetyWarnings([["egg"]], ["no-bake"]).some((w) => w.includes("raw"))).toBe(true);
-    expect(safetyWarnings([["egg"]], ["baked"]).some((w) => w.includes("raw"))).toBe(false);
+    expect(safetyWarnings([["egg", "egg_ingredient"]], ["no-bake"]).some((w) => w.includes("raw"))).toBe(true);
+    expect(safetyWarnings([["egg", "egg_ingredient"]], ["baked"]).some((w) => w.includes("raw"))).toBe(false);
+    // ladyfingers contain egg but are baked: allergen, not raw-egg risk
+    const lf = safetyWarnings([["gluten", "egg"]], ["no-bake"]);
+    expect(lf.some((w) => w.includes("raw"))).toBe(false);
+    expect(lf.some((w) => w.includes("egg"))).toBe(true);
   });
   it("lists alcohol and allergens", () => {
     const w = safetyWarnings([["alcohol"], ["dairy"], ["gluten", "egg"]]);
