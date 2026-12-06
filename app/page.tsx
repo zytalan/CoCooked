@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { SearchBox } from "@/components/search-box";
 import { currentIdentity, currentUser, requireUser } from "@/lib/auth";
 import { config } from "@/lib/config";
 import { listDishes } from "@/lib/queries";
@@ -21,6 +22,10 @@ export default async function Home({ searchParams }: PageProps<"/">) {
       <section>
         <h1 className="text-2xl font-semibold">Dishes</h1>
         <p className="text-muted">Pick a dish, compare its versions, cook one, then make it yours.</p>
+        <div className="mt-3 flex flex-col gap-2">
+          <SearchBox />
+          <Link href="/pantry" className="text-sm link">Or search by what&apos;s in your kitchen →</Link>
+        </div>
         <nav className="mt-3 flex flex-wrap gap-1 text-sm">
           {[["", "All"], ...Object.entries(COUNTRIES)].map(([code, label]) => (
             <Link
@@ -47,7 +52,7 @@ export default async function Home({ searchParams }: PageProps<"/">) {
               </h2>
               <p className="text-sm text-muted">{d.description}</p>
               <p className="mt-2 text-xs text-muted">
-                {d.variants} versions · {t.cooks(d.cooks)}
+                {t.versions(d.variants)} · {t.cooks(d.cooks)}
               </p>
             </Link>
           </li>

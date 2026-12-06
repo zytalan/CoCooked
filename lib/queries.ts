@@ -3,7 +3,9 @@ import "server-only";
 import { getDb } from "./db";
 import { differencesLine, type IngredientMeta, type RecipeDiff, computeDiff } from "./diff";
 import { globalMeanOf, rankDish, sortRanked, type LogForRanking, type SortMode } from "./ranking";
-import { diffLinesFor } from "./write";
+import { matchIngredient } from "./ingredient-parser";
+import { expandHave, missingFor, scoreText, tokens, type PantryLine } from "./search";
+import { diffLinesFor, loadAliasIndex } from "./write";
 
 export type Dish = {
   id: string;
@@ -224,4 +226,102 @@ export async function getProfile(username: string) {
     [p.id],
   );
   return { profile: p, recipes, logs, credit };
+}
+
+/* ---------- search (roadmap items 7 and 8) ---------- */
+
+export async function searchSite(q: string) {
+  const query = tokens(q);
+  if (!query.length) return { dishes: [], recipes: [] };
+  const db = await getDb();
+  const dishes = await listDishes();
+  const recipes = await db.query<{
+    id: string; title: string; summary: string; tags: string[]; dish_name: string; dish_slug: string;
+    author_name: string; ingredients: string | null;
+  }>(
+    `select r.id, r.title, r.summary, r.tags, d.name as dish_name, d.slug as dish_slug, p.display_name as author_name,
+            (select string_agg(coalesce(i.name, ri.original_text), ' ') from recipe_ingredients ri
+               left join ingredients i on i.id = ri.ingredient_id where ri.recipe_id = r.id) as ingredients
+       from recipes r join dishes d on d.id = r.dish_id join profiles p on p.id = r.author_id
+      where r.status = 'published' and d.status = 'active'`,
+  );
+  const dishHits = dishes
+    .map((d) => ({ d, s: scoreText(query, [
+      { text: d.name, weight: 10 }, { text: d.local_name ?? "", weight: 10 }, { text: d.description, weight: 2 },
+    ]) }))
+    .filter((x) => x.s > 0)
+    .sort((a, b) => b.s - a.s || b.d.cooks - a.d.cooks)
+    .map((x) => x.d);
+  const recipeHits = recipes
+    .map((r) => ({ r, s: scoreText(query, [
+      { text: r.title, weight: 8 }, { text: r.dish_name, weight: 6 }, { text: r.tags.join(" "), weight: 3 },
+      { text: r.ingredients ?? "", weight: 2 }, { text: r.summary, weight: 1 }, { text: r.author_name, weight: 1 },
+    ]) }))
+    .filter((x) => x.s > 0)
+    .sort((a, b) => b.s - a.s)
+    .slice(0, 30)
+    .map((x) => x.r);
+  return { dishes: dishHits, recipes: recipeHits };
+}
+
+/** Ingredient names for the pantry picker. */
+export async function listIngredientNames() {
+  const db = await getDb();
+  return db.query<{ id: string; name: string; category: string }>(
+    "select id, name, category from ingredients where status = 'approved' order by name",
+  );
+}
+
+/** Pantry items everyone is assumed to have when "basics" is on. */
+export const PANTRY_BASICS = ["salt", "black pepper", "water", "ice", "neutral oil", "sugar"];
+
+export async function pantrySearch(haveText: string[], opts: { basics: boolean; maxMissing: number }) {
+  const db = await getDb();
+  const aliases = await loadAliasIndex(db);
+  const ingredients = await db.query<{ id: string; name: string; parent_id: string | null; is_staple: boolean }>(
+    "select id, name, parent_id, is_staple from ingredients",
+  );
+  const nameOf = new Map(ingredients.map((i) => [i.id, i.name]));
+  const recognised: { text: string; id: string; name: string }[] = [];
+  const unknown: string[] = [];
+  for (const text of haveText) {
+    const id = matchIngredient(text, aliases);
+    if (id) recognised.push({ text, id, name: nameOf.get(id)! });
+    else unknown.push(text);
+  }
+  const parentOf = new Map(ingredients.map((i) => [i.id, i.parent_id]));
+  const covered = expandHave(new Set(recognised.map((r) => r.id)), parentOf);
+  const staples = new Set(ingredients.filter((i) => i.is_staple || (opts.basics && PANTRY_BASICS.includes(i.name))).map((i) => i.id));
+
+  const rows = await db.query<{
+    recipe_id: string; title: string; dish_name: string; dish_slug: string; hero_photo_path: string | null;
+    ingredient_id: string | null; name: string | null; original_text: string; is_optional: boolean;
+  }>(
+    `select r.id as recipe_id, r.title, d.name as dish_name, d.slug as dish_slug, d.hero_photo_path,
+            ri.ingredient_id, i.name, ri.original_text, ri.is_optional
+       from recipes r join dishes d on d.id = r.dish_id
+       join recipe_ingredients ri on ri.recipe_id = r.id
+       left join ingredients i on i.id = ri.ingredient_id
+      where r.status = 'published' and d.status = 'active'
+      order by r.id, ri.position`,
+  );
+  const byRecipe = new Map<string, { title: string; dish_name: string; dish_slug: string; hero_photo_path: string | null; lines: PantryLine[] }>();
+  for (const r of rows) {
+    let e = byRecipe.get(r.recipe_id);
+    if (!e) byRecipe.set(r.recipe_id, (e = { title: r.title, dish_name: r.dish_name, dish_slug: r.dish_slug, hero_photo_path: r.hero_photo_path, lines: [] }));
+    e.lines.push({ ingredientId: r.ingredient_id, name: r.name ?? r.original_text, isOptional: r.is_optional });
+  }
+  if (!recognised.length) return { recognised, unknown, results: [] };
+
+  const { logs, authorOf } = await allLogsForRanking();
+  const counted = new Map<string, number>();
+  for (const l of logs) if (l.status === "visible" && authorOf.get(l.recipeId) !== l.userId) counted.set(l.recipeId, (counted.get(l.recipeId) ?? 0) + 1);
+
+  const results = [...byRecipe.entries()]
+    .map(([id, e]) => ({ id, ...e, ...missingFor(e.lines, covered, staples), cooks: counted.get(id) ?? 0 }))
+    .filter((r) => r.used > 0 && r.missing.length <= opts.maxMissing)
+    .sort((a, b) => a.missing.length - b.missing.length || b.used - a.used || b.cooks - a.cooks)
+    .slice(0, 60)
+    .map((r) => ({ id: r.id, title: r.title, dish_name: r.dish_name, dish_slug: r.dish_slug, hero_photo_path: r.hero_photo_path, missing: r.missing, used: r.used, cooks: r.cooks }));
+  return { recognised, unknown, results };
 }

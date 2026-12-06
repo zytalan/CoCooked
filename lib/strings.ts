@@ -13,6 +13,7 @@ const en = {
   compare: "Compare",
   familyTree: "Family tree",
   cooks: (n: number) => (n === 1 ? "1 cook" : `${n} cooks`),
+  versions: (n: number) => (n === 1 ? "1 version" : `${n} versions`),
   forks: (n: number) => (n === 1 ? "1 fork" : `${n} forks`),
   tag: {
     sweeter: "sweeter",

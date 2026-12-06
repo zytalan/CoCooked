@@ -118,3 +118,13 @@ test("world dishes show allergen labels and preference chips filter versions", a
   await expect(page.getByText(/Allergens: .*peanuts/)).toBeVisible();
   await expect(page.getByText("Contains alcohol.")).toBeVisible();
 });
+
+test("search by name and by what's in the kitchen", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("searchbox").fill("kung pao");
+  await page.getByRole("button", { name: "Search" }).click();
+  await expect(page.getByRole("link", { name: /Kung Pao chicken/ }).first()).toBeVisible();
+  await page.goto("/pantry?have=eggs,tomatoes,spring%20onions");
+  await expect(page.getByRole("heading", { name: "Cook it now" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Everyday tomato and egg stir-fry" })).toBeVisible();
+});

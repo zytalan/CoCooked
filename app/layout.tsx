@@ -25,9 +25,17 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             <Link href="/" className="text-lg font-semibold tracking-tight">
               <span className="text-accent">Co</span>Cooked
             </Link>
-            <Suspense fallback={null}>
-              <UserMenu />
-            </Suspense>
+            <div className="flex items-center gap-2">
+              <Link href="/search" aria-label="Search" className="rounded-lg p-2 text-muted hover:bg-accent-soft hover:text-foreground">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                  <circle cx="11" cy="11" r="7" />
+                  <path d="m20 20-3.5-3.5" />
+                </svg>
+              </Link>
+              <Suspense fallback={null}>
+                <UserMenu />
+              </Suspense>
+            </div>
           </div>
         </header>
         <main className="mx-auto w-full max-w-4xl flex-1 px-4 py-6">

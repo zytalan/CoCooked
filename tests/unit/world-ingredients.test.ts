@@ -80,3 +80,44 @@ describe("taste tags", () => {
     expect(cookLogTagsFor("dessert")).toContain("would_cook_again");
   });
 });
+
+import { expandHave, missingFor, scoreText, tokens } from "@/lib/search";
+
+describe("search", () => {
+  it("needs every word, weighs titles most", () => {
+    const q = tokens("kung pao");
+    expect(scoreText(q, [{ text: "Kung Pao chicken", weight: 10 }])).toBeGreaterThan(0);
+    expect(scoreText(q, [{ text: "Kung fu tea", weight: 10 }])).toBe(0);
+    expect(scoreText(tokens("tira"), [{ text: "Tiramisu", weight: 10 }])).toBeGreaterThan(0);
+  });
+  it("matches accents and Chinese names", () => {
+    expect(scoreText(tokens("creme brulee"), [{ text: "Crème brûlée", weight: 1 }])).toBeGreaterThan(0);
+    expect(scoreText(tokens("宫保"), [{ text: "宫保鸡丁", weight: 1 }])).toBeGreaterThan(0);
+  });
+});
+
+describe("pantry", () => {
+  const parentOf = new Map<string, string | null>([
+    ["pasta", null], ["spaghetti", "pasta"], ["bucatini", "pasta"], ["chicken", null], ["thighs", "chicken"],
+  ]);
+  it("a child covers its parent and a parent covers its children, but not siblings", () => {
+    const c = expandHave(new Set(["spaghetti", "chicken"]), parentOf);
+    expect(c.has("pasta")).toBe(true);
+    expect(c.has("thighs")).toBe(true);
+    expect(c.has("bucatini")).toBe(false);
+  });
+  it("counts missing lines, skipping optional and staple ones", () => {
+    const r = missingFor(
+      [
+        { ingredientId: "chicken", name: "chicken", isOptional: false },
+        { ingredientId: "salt", name: "salt", isOptional: false },
+        { ingredientId: "basil", name: "basil", isOptional: true },
+        { ingredientId: "soy", name: "soy sauce", isOptional: false },
+        { ingredientId: null, name: "mystery spice", isOptional: false },
+      ],
+      new Set(["chicken"]),
+      new Set(["salt"]),
+    );
+    expect(r).toEqual({ missing: ["soy sauce", "mystery spice"], used: 1 });
+  });
+});
