@@ -5,7 +5,7 @@ import { Differences, Stars, UserLink } from "@/components/ui";
 import { currentUser, requireUser } from "@/lib/auth";
 import { config } from "@/lib/config";
 import { fitsPreferences, parsePreferences, PREFERENCES, togglePreferenceHref } from "@/lib/preferences";
-import { getDish, getDishBoard, getDishQuestions, getRecipeFlags } from "@/lib/queries";
+import { canSeeDish, getDish, getDishBoard, getDishQuestions, getRecipeFlags } from "@/lib/queries";
 import type { SortMode } from "@/lib/ranking";
 import { t } from "@/lib/strings";
 
@@ -17,7 +17,7 @@ export default async function DishPage({ params, searchParams }: PageProps<"/d/[
   const sp = await searchParams;
   const sort = SORTS.includes(sp.sort as SortMode) ? (sp.sort as SortMode) : "top";
   const dish = await getDish(slug);
-  if (!dish) notFound();
+  if (!dish || !canSeeDish(dish, user)) notFound();
   const [board, questions] = await Promise.all([getDishBoard(dish, sort), getDishQuestions(dish.id)]);
   const prefs = parsePreferences(sp.pref);
   const flags = await getRecipeFlags(board.recipes.map((r) => r.id));
@@ -45,9 +45,17 @@ export default async function DishPage({ params, searchParams }: PageProps<"/d/[
           {dish.local_name && <span className="ml-3 text-xl font-normal text-muted">{dish.local_name}</span>}
         </h1>
         <p className="text-muted">{dish.description}</p>
-        <div className="mt-3 flex gap-3 text-sm">
+        {dish.status !== "active" && (
+          <p className="card mt-3 bg-warn-bg text-sm text-warn-fg">
+            {dish.status === "requested"
+              ? "This dish is waiting for approval. Only you and the admin can see it. Add your version now so it's ready."
+              : "This dish suggestion wasn't approved."}
+          </p>
+        )}
+        <div className="mt-3 flex flex-wrap gap-3 text-sm">
           <Link href={`/d/${slug}/tree`} className="link">{t.familyTree}</Link>
           <Link href={`/d/${slug}/compare`} className="link">Compare top versions</Link>
+          <Link href={`/d/${slug}/new`} className="link">+ Add your own version</Link>
         </div>
       </header>
 

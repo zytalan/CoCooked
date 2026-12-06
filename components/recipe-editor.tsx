@@ -13,9 +13,10 @@ export type EditorDefaults = {
   tags: string[];
   ingredients: string;
   steps: string;
+  sourceNote?: string;
 };
 
-export function RecipeEditor({ mode, sourceId, defaults }: { mode: "fork" | "edit"; sourceId: string; defaults: EditorDefaults }) {
+export function RecipeEditor({ mode, sourceId, defaults }: { mode: "fork" | "edit" | "new"; sourceId: string; defaults: EditorDefaults }) {
   const [preview, previewAction, previewing] = useActionState<EditorState, FormData>(previewRecipe, {});
   const [saved, saveAction, saving] = useActionState<EditorState, FormData>(saveRecipe, {});
   const error = saved.error ?? preview.error;
@@ -45,7 +46,7 @@ export function RecipeEditor({ mode, sourceId, defaults }: { mode: "fork" | "edi
         <input id="title" name="title" className="input" defaultValue={defaults.title} required />
       </div>
       <div>
-        <label className="label" htmlFor="summary">What&apos;s different about it?</label>
+        <label className="label" htmlFor="summary">{mode === "new" ? "What makes this version yours?" : "What's different about it?"}</label>
         <textarea id="summary" name="summary" rows={2} className="input" defaultValue={defaults.summary} />
       </div>
       <div className="grid grid-cols-3 gap-3">
@@ -81,6 +82,11 @@ export function RecipeEditor({ mode, sourceId, defaults }: { mode: "fork" | "edi
         <input id="tags" name="tags" className="input" defaultValue={defaults.tags.join(", ")} placeholder="no-bake, alcohol-free" />
         <p className="mt-1 text-xs text-muted">Tag “no-bake” if eggs stay raw, so the safety note shows.</p>
       </div>
+      <div>
+        <label className="label" htmlFor="source_note">Where&apos;s it from? (optional)</label>
+        <input id="source_note" name="source_note" className="input" maxLength={300} defaultValue={defaults.sourceNote ?? ""} placeholder="My grandmother's, adapted from a café in Osaka…" />
+        <p className="mt-1 text-xs text-muted">Only share recipes you wrote or adapted yourself. Don&apos;t paste from books or websites.</p>
+      </div>
 
       {preview.preview && (
         <section className="card flex flex-col gap-3 text-sm" aria-live="polite">
@@ -109,13 +115,14 @@ export function RecipeEditor({ mode, sourceId, defaults }: { mode: "fork" | "edi
       {error && <p className="text-sm text-accent">{error}</p>}
       <div className="flex gap-2">
         <button type="button" onClick={() => run(previewAction)} className="btn-ghost" disabled={previewing}>
-          Preview changes
+          {mode === "new" ? "Check ingredients" : "Preview changes"}
         </button>
-        <button className="btn" disabled={saving}>{mode === "fork" ? "Publish fork" : "Save new revision"}</button>
+        <button className="btn" disabled={saving}>{mode === "fork" ? "Publish fork" : mode === "new" ? "Publish my version" : "Save new revision"}</button>
       </div>
-      {mode === "fork" && (
+      {mode !== "edit" && (
         <p className="text-xs text-muted">
-          Publishing shares your version under {config.recipeLicence.label}, credited to the version you forked.
+          Publishing shares your version under {config.recipeLicence.label}
+          {mode === "fork" ? ", credited to the version you forked." : "."}
         </p>
       )}
     </form>

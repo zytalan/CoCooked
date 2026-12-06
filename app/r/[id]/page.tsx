@@ -6,7 +6,7 @@ import { currentUser, requireUser } from "@/lib/auth";
 import { config } from "@/lib/config";
 import { differencesLine } from "@/lib/diff";
 import { ancestry, descendants } from "@/lib/lineage";
-import { getCookLogs, getDish, getDishBoard, getDishRecipesBrief, getRecipe, getRecipeLines, getStoredDiff } from "@/lib/queries";
+import { canSeeDish, getCookLogs, getDish, getDishBoard, getDishRecipesBrief, getRecipe, getRecipeLines, getStoredDiff } from "@/lib/queries";
 import { PREFERENCES } from "@/lib/preferences";
 import { safetyWarnings } from "@/lib/safety";
 import { t } from "@/lib/strings";
@@ -22,6 +22,7 @@ export default async function RecipePage({ params, searchParams }: PageProps<"/r
   const db = await getDb();
   const [{ slug }] = await db.query<{ slug: string }>("select slug from dishes where id = $1", [recipe.dish_id]);
   const dish = (await getDish(slug))!;
+  if (!canSeeDish(dish, user)) notFound();
   const [lines, logs, family, board, storedDiff] = await Promise.all([
     getRecipeLines(id),
     getCookLogs(id),

@@ -24,7 +24,10 @@ export default async function Home({ searchParams }: PageProps<"/">) {
         <p className="text-muted">Pick a dish, compare its versions, cook one, then make it yours.</p>
         <div className="mt-3 flex flex-col gap-2">
           <SearchBox />
-          <Link href="/pantry" className="text-sm link">Or search by what&apos;s in your kitchen →</Link>
+          <p className="flex flex-wrap gap-x-4 text-sm">
+            <Link href="/pantry" className="link">Search by what&apos;s in your kitchen →</Link>
+            <Link href="/dishes/new" className="link">Missing a dish? Add it</Link>
+          </p>
         </div>
         <nav className="mt-3 flex flex-wrap gap-1 text-sm">
           {[["", "All"], ...Object.entries(COUNTRIES)].map(([code, label]) => (

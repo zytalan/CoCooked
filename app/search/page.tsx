@@ -17,7 +17,8 @@ export default async function SearchPage({ searchParams }: PageProps<"/search">)
         <div className="card text-sm">
           <p>Nothing matches “{q}” yet.</p>
           <p className="mt-1 text-muted">
-            Try a shorter word, or <Link href="/pantry" className="link">search by what&apos;s in your kitchen</Link>.
+            Try a shorter word, <Link href="/pantry" className="link">search by what&apos;s in your kitchen</Link>, or{" "}
+            <Link href="/dishes/new" className="link">add the dish</Link>.
           </p>
         </div>
       )}

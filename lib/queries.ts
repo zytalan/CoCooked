@@ -16,6 +16,9 @@ export type Dish = {
   country: string | null;
   hero_photo_path: string | null;
   hero_photo_credit: string | null;
+  category: string;
+  status: string;
+  created_by: string | null;
 };
 
 export type RecipeRow = {
@@ -48,6 +51,7 @@ export async function listDishes() {
   const db = await getDb();
   return db.query<Dish & { variants: number; cooks: number }>(
     `select d.id, d.slug, d.name, d.description, d.local_name, d.country, d.hero_photo_path, d.hero_photo_credit,
+            d.category, d.status, d.created_by,
             count(distinct r.id)::int as variants, count(distinct c.id)::int as cooks
        from dishes d
        left join recipes r on r.dish_id = d.id and r.status = 'published'
@@ -59,7 +63,10 @@ export async function listDishes() {
 
 export async function getDish(slug: string) {
   const db = await getDb();
-  const [d] = await db.query<Dish>("select id, slug, name, description, local_name, country, hero_photo_path, hero_photo_credit from dishes where slug = $1", [slug]);
+  const [d] = await db.query<Dish>(
+    "select id, slug, name, description, local_name, country, hero_photo_path, hero_photo_credit, category, status, created_by from dishes where slug = $1",
+    [slug],
+  );
   return d ?? null;
 }
 
@@ -440,5 +447,29 @@ export async function getBlockedProfiles() {
   const db = await getDb();
   return db.query<{ id: string; username: string; display_name: string; blocked_at: string }>(
     "select id, username, display_name, blocked_at from profiles where status = 'blocked' order by blocked_at desc",
+  );
+}
+
+/** A dish page is public once active; a suggested dish only to its suggester and the admin. */
+export function canSeeDish(d: Dish, user: { id: string; role: string } | null) {
+  return d.status === "active" || (!!user && (user.role === "admin" || (d.status === "requested" && d.created_by === user.id)));
+}
+
+export async function getDishSuggestions() {
+  const db = await getDb();
+  return db.query<{ id: string; slug: string; name: string; local_name: string | null; country: string | null; category: string; description: string; username: string; created_at: string; versions: number }>(
+    `select d.id, d.slug, d.name, d.local_name, d.country, d.category, d.description, p.username, d.created_at,
+            (select count(*)::int from recipes r where r.dish_id = d.id and r.status = 'published') as versions
+       from dishes d left join profiles p on p.id = d.created_by
+      where d.status = 'requested' order by d.created_at`,
+  );
+}
+
+/** The signed-in cook's own suggested dishes still waiting (for their profile). */
+export async function getMyPendingDishes(userId: string) {
+  const db = await getDb();
+  return db.query<{ slug: string; name: string; status: string }>(
+    "select slug, name, status from dishes where created_by = $1 and status <> 'active' order by created_at desc",
+    [userId],
   );
 }

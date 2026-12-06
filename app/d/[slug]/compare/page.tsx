@@ -1,10 +1,10 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Stars } from "@/components/ui";
-import { requireUser } from "@/lib/auth";
+import { currentUser, requireUser } from "@/lib/auth";
 import { config } from "@/lib/config";
 import { formatLine } from "@/lib/ingredient-parser";
-import { getDish, getDishBoard, getRecipeLines } from "@/lib/queries";
+import { canSeeDish, getDish, getDishBoard, getRecipeLines } from "@/lib/queries";
 import { safetyWarnings } from "@/lib/safety";
 import { t } from "@/lib/strings";
 
@@ -15,7 +15,7 @@ export default async function ComparePage({ params, searchParams }: PageProps<"/
   const { slug } = await params;
   const sp = await searchParams;
   const dish = await getDish(slug);
-  if (!dish) notFound();
+  if (!dish || !canSeeDish(dish, await currentUser())) notFound();
   const board = await getDishBoard(dish);
 
   const requested = ([] as string[]).concat(sp.ids ?? []);

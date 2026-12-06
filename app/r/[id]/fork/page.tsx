@@ -18,7 +18,7 @@ export default async function ForkPage({ params }: PageProps<"/r/[id]/fork">) {
       <p className="text-sm text-muted">
         Change what you like. Your version joins the family tree under {recipe.author_name}&apos;s, and needs 3 cooks before it ranks.
       </p>
-      <RecipeEditor mode="fork" sourceId={id} defaults={{ ...defaults, title: `${recipe.title} (my version)`, summary: "" }} />
+      <RecipeEditor mode="fork" sourceId={id} defaults={{ ...defaults, title: `${recipe.title} (my version)`, summary: "", sourceNote: "" }} />
     </div>
   );
 }

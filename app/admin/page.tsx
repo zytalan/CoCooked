@@ -1,10 +1,10 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { dismissReports, moderate, setBlocked } from "@/app/community-actions";
+import { dismissReports, moderate, reviewDish, setBlocked } from "@/app/community-actions";
 import { requireUser } from "@/lib/auth";
 import { REPORT_REASONS } from "@/lib/moderation";
-import { getBlockedProfiles, getOpenReports, getRecentActivity } from "@/lib/queries";
+import { getBlockedProfiles, getDishSuggestions, getOpenReports, getRecentActivity } from "@/lib/queries";
 
 export const metadata: Metadata = { title: "Admin" };
 
@@ -40,7 +40,9 @@ function BlockButton({ profileId, label = "Block author" }: { profileId: string;
 export default async function AdminPage() {
   const user = await requireUser("/admin");
   if (user.role !== "admin") redirect("/");
-  const [reports, activity, blocked] = await Promise.all([getOpenReports(), getRecentActivity(), getBlockedProfiles()]);
+  const [reports, activity, blocked, suggestions] = await Promise.all([
+    getOpenReports(), getRecentActivity(), getBlockedProfiles(), getDishSuggestions(),
+  ]);
   // One card per reported thing.
   const targets = [...new Map(reports.map((r) => [`${r.target_type}:${r.target_id}`, r])).values()];
 
@@ -83,6 +85,30 @@ export default async function AdminPage() {
             </article>
           );
         })}
+      </section>
+
+      <section className="flex flex-col gap-3">
+        <h2 className="text-lg font-medium">Dish suggestions <span className="text-sm text-muted">{suggestions.length}</span></h2>
+        {suggestions.length === 0 && <p className="text-sm text-muted">None waiting.</p>}
+        {suggestions.map((d) => (
+          <article key={d.id} className="card flex flex-col gap-2 text-sm">
+            <p>
+              <Link href={`/d/${d.slug}`} className="font-medium link">{d.name}</Link>
+              {d.local_name && <span className="ml-2 text-muted">{d.local_name}</span>}
+              <span className="text-muted"> · {d.category}{d.country ? ` · ${d.country}` : ""} · {d.versions} version{d.versions === 1 ? "" : "s"} · by @{d.username}</span>
+            </p>
+            <p className="text-muted">{d.description}</p>
+            <div className="flex gap-2">
+              {[["1", "Approve"], ["0", "Reject"]].map(([v, label]) => (
+                <form key={v} action={reviewDish}>
+                  <input type="hidden" name="dish_id" value={d.id} />
+                  <input type="hidden" name="approve" value={v} />
+                  <button className={v === "1" ? "btn px-3 py-1" : "btn-ghost px-3 py-1"}>{label}</button>
+                </form>
+              ))}
+            </div>
+          </article>
+        ))}
       </section>
 
       <section className="flex flex-col gap-3">

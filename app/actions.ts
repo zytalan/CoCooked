@@ -232,7 +232,7 @@ export async function logCook(_: unknown, form: FormData) {
 }
 
 const recipeForm = z.object({
-  mode: z.enum(["fork", "edit"]),
+  mode: z.enum(["fork", "edit", "new"]),
   source_id: z.uuid(),
   title: z.string().trim().min(3, "Give it a title").max(120),
   summary: z.string().trim().max(500).default(""),
@@ -240,6 +240,7 @@ const recipeForm = z.object({
   total_minutes: z.coerce.number().int().min(1).max(10000).optional().or(z.literal("")),
   difficulty: z.coerce.number().int().min(1).max(3).optional().or(z.literal("")),
   tags: z.string().default(""),
+  source_note: z.string().trim().max(300).default(""),
   ingredients: z.string().trim().min(1, "Add at least one ingredient"),
   steps: z.string().trim().min(1, "Add at least one step"),
 });
@@ -277,7 +278,7 @@ export async function previewRecipe(_: EditorState, form: FormData): Promise<Edi
   const nameOf = new Map(names.map((n) => [n.id, n.name]));
   const lines = p.lines.map((l) => ({ ...l, name: l.ingredientId ? nameOf.get(l.ingredientId) ?? null : null }));
 
-  let parentId: string | null = p.d.source_id;
+  let parentId: string | null = p.d.mode === "new" ? null : p.d.source_id;
   if (p.d.mode === "edit") {
     const [r] = await p.db.query<{ parent_id: string | null }>("select parent_id from recipes where id = $1", [p.d.source_id]);
     parentId = r?.parent_id ?? null;
@@ -299,13 +300,7 @@ export async function saveRecipe(_: EditorState, form: FormData): Promise<Editor
   const { d, db } = p;
   const blocked = await canPost(db, user, "recipe");
   if (blocked) return { error: blocked };
-  const [src] = await db.query<{ dish_id: string; author_id: string; status: string }>(
-    "select dish_id, author_id, status from recipes where id = $1",
-    [d.source_id],
-  );
-  if (!src || src.status !== "published") return { error: "Recipe not found." };
-
-  const fields = {
+  const fieldsBase = {
     title: d.title,
     summary: d.summary,
     servings: p.num(d.servings),
@@ -313,9 +308,24 @@ export async function saveRecipe(_: EditorState, form: FormData): Promise<Editor
     difficulty: p.num(d.difficulty),
     steps: p.steps,
     tags: p.tags,
-    sourceNote: null,
+    sourceNote: d.source_note || null,
     lines: p.lines,
   };
+  if (d.mode === "new") {
+    // A first-generation version of a dish (no parent): family recipes don't start as forks.
+    const [dish] = await db.query<{ status: string; created_by: string | null }>("select status, created_by from dishes where id = $1", [d.source_id]);
+    const mayPost = dish && (dish.status === "active" || (dish.status === "requested" && (dish.created_by === user.id || user.role === "admin")));
+    if (!mayPost) return { error: "Dish not found." };
+    const id = await publishRecipe(db, { ...fieldsBase, dishId: d.source_id, parentId: null, authorId: user.id });
+    redirect(`/r/${id}`);
+  }
+  const [src] = await db.query<{ dish_id: string; author_id: string; status: string }>(
+    "select dish_id, author_id, status from recipes where id = $1",
+    [d.source_id],
+  );
+  if (!src || src.status !== "published") return { error: "Recipe not found." };
+
+  const fields = fieldsBase;
 
   let id = d.source_id;
   if (d.mode === "edit") {

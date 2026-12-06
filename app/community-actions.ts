@@ -4,6 +4,7 @@ import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireUser, safeNext } from "@/lib/auth";
+import { config } from "@/lib/config";
 import { getDb } from "@/lib/db";
 import { canPost, REPORT_REASONS } from "@/lib/moderation";
 
@@ -150,5 +151,61 @@ export async function setBlocked(form: FormData) {
         [id, admin.id],
       );
   });
+  refresh();
+}
+
+/* ---------- dish suggestions (roadmap item 10) ---------- */
+
+const dishForm = z.object({
+  name: z.string().trim().min(2, "Name the dish").max(80),
+  local_name: z.string().trim().max(80).default(""),
+  country: z.string().trim().toUpperCase().regex(/^([A-Z]{2})?$/, "Country: two letters, like JP").default(""),
+  category: z.enum(config.categories),
+  description: z.string().trim().min(10, "Describe it in a sentence").max(400),
+});
+
+function slugify(name: string) {
+  return name
+    .toLowerCase()
+    .normalize("NFKD")
+    .replace(/[̀-ͯ]/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 60) || "dish";
+}
+
+export async function suggestDish(_: FormState, form: FormData): Promise<FormState> {
+  const user = await requireUser("/dishes/new");
+  const parsed = dishForm.safeParse(Object.fromEntries(form));
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
+  const d = parsed.data;
+  const db = await getDb();
+  const blocked = await canPost(db, user, "dish");
+  if (blocked) return { error: blocked };
+  const [same] = await db.query<{ slug: string; status: string }>(
+    "select slug, status from dishes where lower(name) = lower($1) and status <> 'rejected'",
+    [d.name],
+  );
+  if (same?.status === "active") redirect(`/d/${same.slug}?exists=1`);
+  if (same) return { error: "Someone already suggested this dish. It's waiting for approval." };
+  const base = slugify(d.name);
+  const taken = new Set((await db.query<{ slug: string }>("select slug from dishes where slug like $1", [`${base}%`])).map((r) => r.slug));
+  let slug = base;
+  for (let i = 2; taken.has(slug); i++) slug = `${base}-${i}`;
+  const status = config.dishSuggestions === "open" || user.role === "admin" ? "active" : "requested";
+  await db.query(
+    `insert into dishes (slug, name, local_name, country, category, description, status, created_by)
+     values ($1,$2,$3,$4,$5,$6,$7,$8)`,
+    [slug, d.name, d.local_name || null, d.country || null, d.category, d.description, status, user.id],
+  );
+  redirect(`/d/${slug}/new`);
+}
+
+export async function reviewDish(form: FormData) {
+  await requireAdmin();
+  const id = z.uuid().parse(form.get("dish_id"));
+  const approve = form.get("approve") === "1";
+  const db = await getDb();
+  await db.query("update dishes set status = $2, reviewed_at = now() where id = $1 and status = 'requested'", [id, approve ? "active" : "rejected"]);
   refresh();
 }

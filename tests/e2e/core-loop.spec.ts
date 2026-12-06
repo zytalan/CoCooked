@@ -182,3 +182,32 @@ test("non-admins can't open the admin page", async ({ page }) => {
   await page.goto("/admin");
   await expect(page.getByRole("heading", { name: "Dishes" })).toBeVisible();
 });
+
+test("suggest a dish, write the first version, admin approves it", async ({ page }) => {
+  await signInAs(page, "priya");
+  await page.goto("/dishes/new");
+  await page.getByLabel("Dish name").fill("Shakshuka");
+  await page.getByLabel("Kind of dish").selectOption("breakfast");
+  await page.getByLabel("One or two sentences about it").fill("Eggs poached in a spiced tomato and pepper sauce.");
+  await page.getByRole("button", { name: "Next: write your version" }).click();
+  await expect(page.getByRole("heading", { name: "Your own shakshuka" })).toBeVisible();
+  await page.getByLabel("Title").fill("Family shakshuka");
+  await page.getByLabel("Ingredients, one per line").fill("4 eggs\n400 g canned tomatoes\n1 red bell pepper, sliced\n1 onion\n1 tsp ground cumin");
+  await page.getByLabel("Steps, one per line").fill("Soften the onion and pepper.\nAdd tomatoes and cumin, simmer 10 minutes.\nCrack in the eggs, cover until set.");
+  await page.getByLabel("Where's it from? (optional)").fill("My aunt's");
+  await page.getByRole("button", { name: "Publish my version" }).click();
+  await expect(page.getByRole("heading", { name: "Family shakshuka" })).toBeVisible();
+  await expect(page.getByText("Note: My aunt's")).toBeVisible();
+
+  await page.context().clearCookies();
+  await page.goto("/d/shakshuka");
+  await expect(page.getByText("This page could not be found.")).toBeVisible();
+
+  await signInAs(page, "alan");
+  await page.goto("/admin");
+  await page.getByRole("button", { name: "Approve" }).click();
+  await expect(page.getByText("None waiting.")).toBeVisible();
+  await page.context().clearCookies();
+  await page.goto("/d/shakshuka");
+  await expect(page.getByRole("link", { name: "Family shakshuka" })).toBeVisible();
+});

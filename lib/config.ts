@@ -26,8 +26,14 @@ export const config = {
   /** Differences line (spec §4): ignore quantity changes smaller than this. */
   diffMinQuantityChange: 0.15,
 
-  /** D4: dish categories open for new dishes. */
-  categories: ["dessert"] as const,
+  /** D4: dish categories open for new dishes (widened 2026-12 with the world set). */
+  categories: ["main", "soup", "side", "snack", "dessert", "breakfast", "drink"] as const,
+
+  /**
+   * Who can add a dish (roadmap item 10). "approve": anyone signed in can
+   * suggest one and the admin approves it on /admin; "open": it goes live at once.
+   */
+  dishSuggestions: "approve" as "approve" | "open",
 
   /**
    * D5: whether sign-up needs an invite code. Alan, 2026-12-04: anyone can

@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { requireUser } from "@/lib/auth";
+import { currentUser, requireUser } from "@/lib/auth";
 import { config } from "@/lib/config";
 import { buildTree, type TreeNode } from "@/lib/lineage";
-import { getDish, getDishBoard, getDishRecipesBrief } from "@/lib/queries";
+import { canSeeDish, getDish, getDishBoard, getDishRecipesBrief } from "@/lib/queries";
 import { t } from "@/lib/strings";
 
 type Brief = Awaited<ReturnType<typeof getDishRecipesBrief>>[number];
@@ -12,7 +12,7 @@ export default async function TreePage({ params }: PageProps<"/d/[slug]/tree">) 
   if (!config.publicBrowsing) await requireUser();
   const { slug } = await params;
   const dish = await getDish(slug);
-  if (!dish) notFound();
+  if (!dish || !canSeeDish(dish, await currentUser())) notFound();
   const [recipes, board] = await Promise.all([getDishRecipesBrief(dish.id), getDishBoard(dish)]);
   const roots = buildTree(recipes);
 
