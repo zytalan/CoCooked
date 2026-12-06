@@ -7,6 +7,7 @@ import { authMode, currentIdentity, currentUser, devAuthAllowed, INVITE_COOKIE, 
 import { config } from "@/lib/config";
 import { getDb, type Db } from "@/lib/db";
 import { computeDiff, type RecipeDiff } from "@/lib/diff";
+import { canPost } from "@/lib/moderation";
 import { supabaseServer } from "@/lib/supabase";
 import { addCookLog, diffLinesFor, loadAliasIndex, publishRecipe, resolveLines, updateRecipe, type ResolvedLine } from "@/lib/write";
 
@@ -215,6 +216,8 @@ export async function logCook(_: unknown, form: FormData) {
   if (!parsed.success) return { error: parsed.error.issues[0].message };
   const tags = form.getAll("tags").map(String).filter((t) => (config.cookLogTags as readonly string[]).includes(t));
   const db = await getDb();
+  const blocked = await canPost(db, user, "cook_log");
+  if (blocked) return { error: blocked };
   const [r] = await db.query<{ status: string }>("select status from recipes where id = $1", [parsed.data.recipe_id]);
   if (r?.status !== "published") return { error: "Recipe not found." };
   await addCookLog(db, {
@@ -294,6 +297,8 @@ export async function saveRecipe(_: EditorState, form: FormData): Promise<Editor
   const p = await parseRecipeForm(form);
   if ("error" in p) return { error: p.error };
   const { d, db } = p;
+  const blocked = await canPost(db, user, "recipe");
+  if (blocked) return { error: blocked };
   const [src] = await db.query<{ dish_id: string; author_id: string; status: string }>(
     "select dish_id, author_id, status from recipes where id = $1",
     [d.source_id],

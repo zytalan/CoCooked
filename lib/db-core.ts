@@ -16,23 +16,18 @@ export interface Db {
 }
 
 /**
- * Which Postgres this deployment uses. Pull-request previews must never
- * write to the live database: on a Vercel preview, PREVIEW_DATABASE_URL is
- * used when set; otherwise previews read the live database but never migrate
- * or seed it (scripts/db-setup.ts skips), and server actions refuse writes.
+ * Which Postgres this deployment uses. Pull-request previews never use the
+ * live database: on a Vercel preview it's PREVIEW_DATABASE_URL when set,
+ * otherwise nothing, and lib/db.ts gives the preview a throwaway embedded
+ * database with the full demo seed.
  */
 export function databaseUrl(): string | undefined {
-  if (isPreviewDeploy()) return process.env.PREVIEW_DATABASE_URL ?? process.env.DATABASE_URL;
-  return process.env.DATABASE_URL;
+  if (isPreviewDeploy()) return process.env.PREVIEW_DATABASE_URL || undefined;
+  return process.env.DATABASE_URL || undefined;
 }
 
 export function isPreviewDeploy() {
   return process.env.VERCEL_ENV === "preview";
-}
-
-/** True on a preview that has no database of its own (it's looking at live data, read-only). */
-export function previewIsReadOnly() {
-  return isPreviewDeploy() && !process.env.PREVIEW_DATABASE_URL;
 }
 
 export async function createPgliteDb(dataDir: string): Promise<Db> {

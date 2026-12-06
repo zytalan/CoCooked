@@ -128,3 +128,57 @@ test("search by name and by what's in the kitchen", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Cook it now" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Everyday tomato and egg stir-fry" })).toBeVisible();
 });
+
+async function signInAs(page: import("@playwright/test").Page, username: string) {
+  await page.context().clearCookies();
+  await page.goto("/signin");
+  await page.getByLabel("Username", { exact: true }).fill(username);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page.getByRole("heading", { name: "Dishes" })).toBeVisible();
+}
+
+test("ask a question, answer it, report it, admin hides it", async ({ page }) => {
+  await signInAs(page, "mei");
+  await page.goto("/d/kung-pao-chicken");
+  await page.getByRole("link", { name: "Home-style Kung Pao chicken" }).click();
+  await page.waitForURL(/\/r\//);
+  const recipeUrl = page.url();
+  await page.waitForLoadState("networkidle");
+  await page.getByRole("radio", { name: "Ask a question" }).check({ force: true });
+  await page.locator("#comments textarea:visible").first().fill("Can I use cashews instead of peanuts?");
+  await page.getByRole("button", { name: "Post" }).click();
+  await expect(page.getByText("Can I use cashews instead of peanuts?")).toBeVisible();
+  await expect(page.getByText("No answer yet.")).toBeVisible();
+
+  await signInAs(page, "sam");
+  await page.goto(recipeUrl);
+  await page.waitForLoadState("networkidle");
+  await page.locator("#comments").getByRole("button", { name: "Reply" }).click();
+  await page.getByPlaceholder("Write a reply…").fill("Yes, roast them first.");
+  await page.locator("#comments").getByRole("button", { name: "Reply" }).click();
+  await expect(page.getByText("Yes, roast them first.")).toBeVisible();
+  // The dish page lists the question with its answer count.
+  await page.goto("/d/kung-pao-chicken");
+  await expect(page.getByText(/1 answer/)).toBeVisible();
+
+  await page.goto(recipeUrl);
+  await page.locator("#comments").getByRole("link", { name: "Report" }).first().click();
+  await expect(page.getByRole("heading", { name: "Report this comment" })).toBeVisible();
+  await page.getByLabel("Spam or advertising").check();
+  await page.getByRole("button", { name: "Send report" }).click();
+  await expect(page.getByText("The report is in")).toBeVisible();
+
+  await signInAs(page, "alan");
+  await page.goto("/admin");
+  await expect(page.locator("article").getByText("Can I use cashews instead of peanuts?")).toBeVisible();
+  await page.getByRole("main").locator("article").getByRole("button", { name: "Hide" }).click();
+  await expect(page.getByText("Nothing reported.")).toBeVisible();
+  await page.goto(recipeUrl);
+  await expect(page.getByText("Can I use cashews instead of peanuts?")).toHaveCount(0);
+});
+
+test("non-admins can't open the admin page", async ({ page }) => {
+  await signInAs(page, "sam");
+  await page.goto("/admin");
+  await expect(page.getByRole("heading", { name: "Dishes" })).toBeVisible();
+});

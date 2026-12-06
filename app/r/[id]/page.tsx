@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Comments } from "@/components/comments";
 import { Differences, RecipeMeta, Stars, UserLink } from "@/components/ui";
 import { currentUser, requireUser } from "@/lib/auth";
 import { config } from "@/lib/config";
@@ -95,6 +96,7 @@ export default async function RecipePage({ params, searchParams }: PageProps<"/r
           <Link href={`/d/${dish.slug}/compare?ids=${id}${board.topId && board.topId !== id ? `&ids=${board.topId}` : ""}`} className="btn-ghost">
             {t.compare}
           </Link>
+          <a href="#comments" className="btn-ghost">Ask a question</a>
         </div>
         {!user && (
           <p className="text-xs text-muted">
@@ -157,10 +159,21 @@ export default async function RecipePage({ params, searchParams }: PageProps<"/r
                 <div className="mt-1 flex flex-wrap gap-1">{l.tags.map((tag) => <span key={tag} className="chip">{t.tag[tag] ?? tag}</span>)}</div>
               )}
               {l.changes_text && <p className="mt-1">Changed: {l.changes_text}</p>}
+              {user?.id !== l.user_id && (
+                <Link href={`/report/cook_log/${l.id}`} className="mt-1 inline-block text-xs text-muted hover:text-accent">Report</Link>
+              )}
             </li>
           ))}
         </ul>
       </section>
+
+      <Comments target={{ recipeId: id }} user={user} back={`/r/${id}`} cookedLabel="cooked this version" />
+
+      {recipe.author_id !== user?.id && (
+        <p className="text-xs text-muted">
+          Something wrong or unsafe here? <Link href={`/report/recipe/${id}`} className="link">Report this recipe</Link>
+        </p>
+      )}
     </article>
   );
 }

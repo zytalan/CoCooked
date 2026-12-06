@@ -23,6 +23,11 @@ export async function UserMenu() {
       <Link href={`/u/${user.username}`} className="link">
         {user.display_name}
       </Link>
+      {user.role === "admin" && (
+        <Link href="/admin" className="text-muted hover:text-foreground">
+          Admin
+        </Link>
+      )}
       {authMode() === "supabase" && (
         <Link href="/account" className="text-muted hover:text-foreground">
           Account

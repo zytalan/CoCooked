@@ -325,3 +325,120 @@ export async function pantrySearch(haveText: string[], opts: { basics: boolean; 
     .map((r) => ({ id: r.id, title: r.title, dish_name: r.dish_name, dish_slug: r.dish_slug, hero_photo_path: r.hero_photo_path, missing: r.missing, used: r.used, cooks: r.cooks }));
   return { recognised, unknown, results };
 }
+
+/* ---------- comments, reports, moderation ---------- */
+
+export type CommentRow = {
+  id: string; parent_id: string | null; kind: "comment" | "question"; body: string; status: string; created_at: string;
+  user_id: string; username: string; display_name: string; cooked: boolean; recipe_id: string | null; recipe_title: string | null;
+};
+
+export type CommentThread = CommentRow & { replies: CommentRow[] };
+
+/** Comments on a version, or on a dish (dish-level plus, read-only, the newest on its versions). "cooked" = the writer logged a cook of that version (or any version of the dish). */
+export async function getComments(target: { recipeId: string } | { dishId: string }): Promise<CommentThread[]> {
+  const db = await getDb();
+  const isRecipe = "recipeId" in target;
+  const rows = await db.query<CommentRow>(
+    `select c.id, c.parent_id, c.kind, c.body, c.status, c.created_at, c.user_id, p.username, p.display_name,
+            c.recipe_id, null::text as recipe_title,
+            exists (select 1 from cook_logs l join recipes r2 on r2.id = l.recipe_id
+                     where l.user_id = c.user_id and l.status = 'visible'
+                       and ${isRecipe ? "l.recipe_id = c.recipe_id" : "r2.dish_id = c.dish_id"}) as cooked
+       from comments c join profiles p on p.id = c.user_id
+      where ${isRecipe ? "c.recipe_id" : "c.dish_id"} = $1 and c.status <> 'hidden'
+      order by c.created_at`,
+    [isRecipe ? target.recipeId : target.dishId],
+  );
+  const top = rows.filter((r) => !r.parent_id).map((r) => ({ ...r, replies: [] as CommentRow[] }));
+  const byId = new Map(top.map((t) => [t.id, t]));
+  for (const r of rows) if (r.parent_id) byId.get(r.parent_id)?.replies.push(r);
+  // Deleted comments only stay as a placeholder when they have replies.
+  return top.filter((t) => t.status !== "deleted" || t.replies.some((r) => r.status !== "deleted")).reverse();
+}
+
+/** Questions on any version of a dish, newest first (for the dish page). */
+export async function getDishQuestions(dishId: string) {
+  const db = await getDb();
+  return db.query<{ id: string; body: string; recipe_id: string; recipe_title: string; replies: number; display_name: string; created_at: string }>(
+    `select c.id, c.body, c.recipe_id, r.title as recipe_title, p.display_name, c.created_at,
+            (select count(*)::int from comments x where x.parent_id = c.id and x.status = 'visible') as replies
+       from comments c join recipes r on r.id = c.recipe_id join profiles p on p.id = c.user_id
+      where r.dish_id = $1 and r.status = 'published' and c.kind = 'question' and c.status = 'visible' and c.parent_id is null
+      order by c.created_at desc limit 10`,
+    [dishId],
+  );
+}
+
+export type ReportRow = {
+  id: string; target_type: string; target_id: string; reason: string; details: string | null; created_at: string;
+  reporter: string; reports_on_target: number; preview: string | null; author_id: string | null; author_username: string | null;
+  target_status: string | null; link: string | null;
+};
+
+export async function getOpenReports(): Promise<ReportRow[]> {
+  const db = await getDb();
+  return db.query<ReportRow>(
+    `select rp.id, rp.target_type, rp.target_id, rp.reason, rp.details, rp.created_at, p.username as reporter,
+            (select count(*)::int from reports x where x.target_type = rp.target_type and x.target_id = rp.target_id and x.status = 'open') as reports_on_target,
+            case rp.target_type
+              when 'recipe' then (select r.title || ' — ' || r.summary from recipes r where r.id = rp.target_id)
+              when 'cook_log' then (select coalesce(l.changes_text, '(no text)') || ' · ' || l.rating || '★' from cook_logs l where l.id = rp.target_id)
+              when 'comment' then (select c.body from comments c where c.id = rp.target_id)
+              when 'profile' then (select pr.display_name || ' (@' || pr.username || ') ' || coalesce(pr.bio, '') from profiles pr where pr.id = rp.target_id)
+            end as preview,
+            case rp.target_type
+              when 'recipe' then (select r.author_id from recipes r where r.id = rp.target_id)
+              when 'cook_log' then (select l.user_id from cook_logs l where l.id = rp.target_id)
+              when 'comment' then (select c.user_id from comments c where c.id = rp.target_id)
+              when 'profile' then rp.target_id
+            end as author_id,
+            null::text as author_username,
+            case rp.target_type
+              when 'recipe' then (select r.status from recipes r where r.id = rp.target_id)
+              when 'cook_log' then (select l.status from cook_logs l where l.id = rp.target_id)
+              when 'comment' then (select c.status from comments c where c.id = rp.target_id)
+              when 'profile' then (select pr.status from profiles pr where pr.id = rp.target_id)
+            end as target_status,
+            case rp.target_type
+              when 'recipe' then '/r/' || rp.target_id
+              when 'cook_log' then (select '/r/' || l.recipe_id from cook_logs l where l.id = rp.target_id)
+              when 'comment' then (select coalesce('/r/' || c.recipe_id, '/d/' || d.slug) || '#c-' || c.id from comments c left join dishes d on d.id = c.dish_id where c.id = rp.target_id)
+              when 'profile' then (select '/u/' || pr.username from profiles pr where pr.id = rp.target_id)
+            end as link
+       from reports rp join profiles p on p.id = rp.reporter_id
+      where rp.status = 'open' order by rp.created_at`,
+  ).then(async (rows) => {
+    const ids = [...new Set(rows.map((r) => r.author_id).filter(Boolean))] as string[];
+    if (!ids.length) return rows;
+    const names = await db.query<{ id: string; username: string }>("select id, username from profiles where id = any($1::uuid[])", [ids]);
+    const nameOf = new Map(names.map((n) => [n.id, n.username]));
+    return rows.map((r) => ({ ...r, author_username: r.author_id ? nameOf.get(r.author_id) ?? null : null }));
+  });
+}
+
+/** Latest posts of every kind, for the admin page. */
+export async function getRecentActivity(limit = 40) {
+  const db = await getDb();
+  return db.query<{ kind: string; id: string; text: string; status: string; created_at: string; username: string; link: string }>(
+    `select * from (
+       select 'recipe' as kind, r.id, r.title as text, r.status, r.created_at, p.username, '/r/' || r.id as link
+         from recipes r join profiles p on p.id = r.author_id
+       union all
+       select 'cook_log', l.id, l.rating || '★ ' || coalesce(l.changes_text, ''), l.status, l.created_at, p.username, '/r/' || l.recipe_id
+         from cook_logs l join profiles p on p.id = l.user_id
+       union all
+       select 'comment', c.id, c.body, c.status, c.created_at, p.username,
+              coalesce('/r/' || c.recipe_id, '/d/' || d.slug) || '#c-' || c.id
+         from comments c join profiles p on p.id = c.user_id left join dishes d on d.id = c.dish_id
+     ) a order by created_at desc limit $1`,
+    [limit],
+  );
+}
+
+export async function getBlockedProfiles() {
+  const db = await getDb();
+  return db.query<{ id: string; username: string; display_name: string; blocked_at: string }>(
+    "select id, username, display_name, blocked_at from profiles where status = 'blocked' order by blocked_at desc",
+  );
+}

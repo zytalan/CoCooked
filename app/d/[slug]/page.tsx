@@ -1,23 +1,24 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Comments } from "@/components/comments";
 import { Differences, Stars, UserLink } from "@/components/ui";
-import { requireUser } from "@/lib/auth";
+import { currentUser, requireUser } from "@/lib/auth";
 import { config } from "@/lib/config";
 import { fitsPreferences, parsePreferences, PREFERENCES, togglePreferenceHref } from "@/lib/preferences";
-import { getDish, getDishBoard, getRecipeFlags } from "@/lib/queries";
+import { getDish, getDishBoard, getDishQuestions, getRecipeFlags } from "@/lib/queries";
 import type { SortMode } from "@/lib/ranking";
 import { t } from "@/lib/strings";
 
 const SORTS: SortMode[] = ["top", "newest", "forked"];
 
 export default async function DishPage({ params, searchParams }: PageProps<"/d/[slug]">) {
-  if (!config.publicBrowsing) await requireUser();
+  const user = config.publicBrowsing ? await currentUser() : await requireUser();
   const { slug } = await params;
   const sp = await searchParams;
   const sort = SORTS.includes(sp.sort as SortMode) ? (sp.sort as SortMode) : "top";
   const dish = await getDish(slug);
   if (!dish) notFound();
-  const board = await getDishBoard(dish, sort);
+  const [board, questions] = await Promise.all([getDishBoard(dish, sort), getDishQuestions(dish.id)]);
   const prefs = parsePreferences(sp.pref);
   const flags = await getRecipeFlags(board.recipes.map((r) => r.id));
   const tagsOf = new Map(board.recipes.map((r) => [r.id, r.tags]));
@@ -156,6 +157,24 @@ export default async function DishPage({ params, searchParams }: PageProps<"/d/[
           <button className="btn shadow">Compare selected</button>
         </div>
       </form>
+
+      {questions.length > 0 && (
+        <section className="flex flex-col gap-2">
+          <h2 className="text-lg font-medium">Questions on these versions</h2>
+          <ul className="flex flex-col gap-2">
+            {questions.map((q) => (
+              <li key={q.id} className="card text-sm">
+                <Link href={`/r/${q.recipe_id}#c-${q.id}`} className="hover:text-accent">{q.body}</Link>
+                <p className="text-xs text-muted">
+                  on {q.recipe_title} · {q.display_name} · {q.replies === 0 ? "no answer yet" : q.replies === 1 ? "1 answer" : `${q.replies} answers`}
+                </p>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <Comments target={{ dishId: dish.id }} user={user} back={`/d/${slug}`} title={`Talk about ${dish.name.toLowerCase()}`} cookedLabel="cooked a version" />
     </div>
   );
 }

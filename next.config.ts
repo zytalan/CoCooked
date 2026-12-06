@@ -5,6 +5,14 @@ const nextConfig: NextConfig = {
   partialPrefetching: true,
   // Embedded Postgres ships WASM + data files; keep it out of the bundler.
   serverExternalPackages: ["@electric-sql/pglite"],
+  // Pull-request previews run on the embedded database (lib/db.ts), so ship
+  // its files and the SQL migrations with every server function.
+  outputFileTracingIncludes: {
+    "/**": [
+      "./supabase/migrations/**",
+      "./node_modules/@electric-sql/pglite/dist/*.{wasm,data,js,cjs}",
+    ],
+  },
   turbopack: {
     rules: {
       "*.css": {

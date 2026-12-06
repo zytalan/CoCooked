@@ -45,6 +45,9 @@ export default async function ProfilePage({ params }: PageProps<"/u/[username]">
           ))}
         </ul>
       </section>
+      <p className="text-xs text-muted">
+        <Link href={`/report/profile/${profile.id}`} className="hover:text-accent">Report this profile</Link>
+      </p>
     </div>
   );
 }
