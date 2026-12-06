@@ -3,6 +3,7 @@
  * dessert/baking/pantry items with USDA FDC names; this is the first ~70,
  * enough for the seed dishes. Format: name, category, flags, aliases, options.
  */
+import { swapIngredients } from "./ingredients-swaps";
 import { worldIngredients } from "./ingredients-world";
 
 export type SeedIngredient = {
@@ -91,4 +92,4 @@ const baseIngredients: SeedIngredient[] = [
   { name: "brown butter", category: "fat", flags: ["dairy"], aliases: ["browned butter"], parent: "butter" },
 ];
 
-export const seedIngredients: SeedIngredient[] = [...baseIngredients, ...worldIngredients];
+export const seedIngredients: SeedIngredient[] = [...baseIngredients, ...worldIngredients, ...swapIngredients];

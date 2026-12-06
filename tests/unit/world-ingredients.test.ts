@@ -118,6 +118,9 @@ describe("pantry", () => {
       new Set(["chicken"]),
       new Set(["salt"]),
     );
-    expect(r).toEqual({ missing: ["soy sauce", "mystery spice"], used: 1 });
+    expect(r).toEqual({ missing: ["soy sauce", "mystery spice"], used: 1, swaps: [] });
+    // With tamari at hand, soy sauce counts as covered by a swap.
+    const s = missingFor([{ ingredientId: "soy", name: "soy sauce", isOptional: false }], new Set(), new Set(), new Map([["soy", "tamari"]]));
+    expect(s).toEqual({ missing: [], used: 1, swaps: ["tamari for soy sauce"] });
   });
 });

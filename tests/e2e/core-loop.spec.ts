@@ -216,13 +216,13 @@ test("cook mode scales servings and walks the steps", async ({ page }) => {
   await page.goto("/d/kung-pao-chicken");
   await page.getByRole("link", { name: "Home-style Kung Pao chicken" }).click();
   await page.getByRole("link", { name: "Cook mode" }).click();
-  await expect(page.getByText("400 g chicken thigh, diced")).toBeVisible();
+  await expect(page.getByText("400 g chicken thigh, diced").filter({ visible: true })).toBeVisible();
   await page.waitForLoadState("networkidle");
   await page.getByRole("button", { name: "More servings" }).click();
   await page.getByRole("button", { name: "More servings" }).click();
   await page.getByRole("button", { name: "More servings" }).click();
   await expect(page.getByText("Serves 6")).toBeVisible();
-  await expect(page.getByText("800 g chicken thigh, diced")).toBeVisible();
+  await expect(page.getByText("800 g chicken thigh, diced").filter({ visible: true })).toBeVisible();
   await page.getByRole("button", { name: "Start cooking →" }).click();
   await expect(page.getByText("Step 1 of 6")).toBeVisible();
   await expect(page.getByRole("button", { name: /Start a 10:00 timer/ })).toBeVisible();
@@ -322,4 +322,26 @@ test("admin can take and download a backup; the cron needs its secret", async ({
 
   await signInAs(page, "sam");
   expect((await page.request.get(href)).status()).toBe(404);
+});
+
+test("make it alcohol-free: a draft fork with swaps filled in", async ({ page }) => {
+  await signInAs(page, "lee");
+  await page.goto("/d/tiramisu");
+  await page.getByRole("link", { name: "Classic tiramisu with Marsala" }).first().click();
+  const makeIt = page.getByRole("navigation", { name: "Make it" });
+  await expect(makeIt.getByRole("link", { name: /with pasteurized eggs/ })).toBeVisible();
+  await expect(makeIt.getByRole("link", { name: /^vegan/ })).toBeVisible();
+  await page.getByText(/^Swap ideas/).click();
+  await expect(page.getByText(/→ .*white grape juice/).first()).toBeVisible();
+
+  await makeIt.getByRole("link", { name: /^alcohol-free/ }).click();
+  await expect(page.getByRole("heading", { name: /Make “Classic tiramisu with Marsala” alcohol-free/ })).toBeVisible();
+  await expect(page.getByLabel("Swaps in this draft")).toContainText("white grape juice");
+  await expect(page.getByLabel("Ingredients, one per line")).toHaveValue(/white grape juice/);
+  await expect(page.getByLabel("Ingredients, one per line")).not.toHaveValue(/marsala/i);
+  await expect(page.getByLabel("What's different about it?")).toHaveValue(/^Alcohol-free version: marsala → white grape juice/);
+  await page.getByRole("button", { name: "Publish fork" }).click();
+  await expect(page.getByRole("heading", { name: "Classic tiramisu with Marsala (alcohol-free)" })).toBeVisible();
+  await expect(page.getByText("⚠ Contains alcohol.").filter({ visible: true })).toHaveCount(0);
+  await expect(page.getByText("untested-swap").filter({ visible: true })).toBeVisible();
 });

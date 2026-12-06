@@ -7,9 +7,10 @@ import { currentUser, requireUser } from "@/lib/auth";
 import { config } from "@/lib/config";
 import { differencesLine } from "@/lib/diff";
 import { ancestry, descendants } from "@/lib/lineage";
-import { canSeeDish, getCookLogs, getDish, getDishBoard, getDishRecipesBrief, getRecipe, getRecipeLines, getStoredDiff } from "@/lib/queries";
+import { canSeeDish, getCookLogs, getDish, getDishBoard, getDishRecipesBrief, getIngredientInfo, getRecipe, getRecipeLines, getStoredDiff } from "@/lib/queries";
+import { planGoal, swapIdeas, SWAP_GOALS } from "@/lib/substitutions";
 import { PREFERENCES } from "@/lib/preferences";
-import { safetyWarnings } from "@/lib/safety";
+import { hasRawEggRisk, safetyWarnings } from "@/lib/safety";
 import { t } from "@/lib/strings";
 import { getDb } from "@/lib/db";
 import { absoluteUrl, isoDuration, siteUrl } from "@/lib/site";
@@ -54,12 +55,13 @@ export default async function RecipePage({ params, searchParams }: PageProps<"/r
 
   const dish = await dishFor(recipe.dish_id);
   if (!canSeeDish(dish, user)) notFound();
-  const [lines, logs, family, board, storedDiff] = await Promise.all([
+  const [lines, logs, family, board, storedDiff, info] = await Promise.all([
     getRecipeLines(id),
     getCookLogs(id),
     getDishRecipesBrief(dish.id),
     getDishBoard(dish),
     getStoredDiff(id),
+    getIngredientInfo(),
   ]);
   const byId = new Map(family.map((r) => [r.id, r]));
   const parents = ancestry(id, byId);
@@ -73,6 +75,12 @@ export default async function RecipePage({ params, searchParams }: PageProps<"/r
   const fitsList = unmatched
     ? []
     : PREFERENCES.filter((p) => !p.hides({ flags: allFlags, tags: recipe.tags, unmatched })).map((p) => p.label.toLowerCase());
+  // "Make it …" drafts (curated swaps) and per-line swap ideas.
+  const rawEgg = hasRawEggRisk(allFlags, recipe.tags);
+  const makeIt = SWAP_GOALS.filter((g) => g.id !== "no-raw-egg" || rawEgg)
+    .map((g) => ({ goal: g, plan: planGoal(g, lines, info.byId, info.byName) }))
+    .filter((m) => m.plan.needed);
+  const ideas = swapIdeas(lines, info.byId, info.byName);
   const ownPhoto = photoUrl(recipe.photo_path);
   const cover = ownPhoto ?? dish.hero_photo_path;
   const olderRevisionLogs = logs.filter((l) => l.recipe_revision < recipe.revision).length;
@@ -182,6 +190,17 @@ export default async function RecipePage({ params, searchParams }: PageProps<"/r
         </aside>
       )}
       {fitsList.length > 0 && <p className="-mt-3 text-sm text-muted">Fits: {fitsList.join(" · ")}</p>}
+      {makeIt.length > 0 && (
+        <nav aria-label="Make it" className="-mt-3 flex flex-wrap items-center gap-2 text-sm">
+          <span className="text-muted">Make it:</span>
+          {makeIt.map(({ goal, plan }) => (
+            <Link key={goal.id} href={`/r/${id}/fork?make=${goal.id}`} className="chip hover:bg-accent hover:text-white" title={plan.unresolved.length ? `${plan.unresolved.length} line(s) need your own swap` : undefined}>
+              {goal.id === "no-raw-egg" ? "with pasteurized eggs" : goal.label}
+              {plan.unresolved.length > 0 && <span className="ml-1 text-xs opacity-70">({plan.unresolved.length} to fix)</span>}
+            </Link>
+          ))}
+        </nav>
+      )}
 
       <div className="grid gap-6 sm:grid-cols-[1fr_1.4fr]">
         <section>
@@ -193,6 +212,26 @@ export default async function RecipePage({ params, searchParams }: PageProps<"/r
               </li>
             ))}
           </ul>
+          {ideas.length > 0 && (
+            <details className="mt-3 text-sm">
+              <summary className="cursor-pointer text-muted">Swap ideas ({ideas.length})</summary>
+              <ul className="mt-2 flex flex-col gap-2">
+                {ideas.map((i) => (
+                  <li key={i.line}>
+                    <span className="font-medium">{i.line}</span>
+                    {i.options.map((o) => (
+                      <span key={o.to} className="block pl-3">
+                        → {o.to}
+                        {o.note && <span className="block text-xs text-muted">{o.note}</span>}
+                        {o.safety && <span className="block text-xs text-warn-fg">⚠ {o.safety}</span>}
+                      </span>
+                    ))}
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-2 text-xs text-muted">Swaps are starting points, not tested in this recipe. Log a cook to say how it went.</p>
+            </details>
+          )}
         </section>
         <section>
           <h2 className="mb-2 text-lg font-medium">Steps</h2>

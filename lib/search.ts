@@ -70,8 +70,15 @@ export function expandHave(have: Set<string>, parentOf: Map<string, string | nul
 }
 
 /** What a recipe still needs, given what you have. Optional lines never count; unmatched lines always do. */
-export function missingFor(lines: PantryLine[], covered: Set<string>, staples: Set<string>): { missing: string[]; used: number } {
+export function missingFor(
+  lines: PantryLine[],
+  covered: Set<string>,
+  staples: Set<string>,
+  /** Ingredients you can swap for with what you have: id → "oat milk". */
+  swappable: Map<string, string> = new Map(),
+): { missing: string[]; used: number; swaps: string[] } {
   const missing: string[] = [];
+  const swaps: string[] = [];
   let used = 0;
   for (const l of lines) {
     if (l.isOptional) continue;
@@ -80,7 +87,13 @@ export function missingFor(lines: PantryLine[], covered: Set<string>, staples: S
       used++;
       continue;
     }
+    if (l.ingredientId && swappable.has(l.ingredientId)) {
+      used++;
+      const s = `${swappable.get(l.ingredientId)} for ${l.name}`;
+      if (!swaps.includes(s)) swaps.push(s);
+      continue;
+    }
     if (!missing.includes(l.name)) missing.push(l.name);
   }
-  return { missing, used };
+  return { missing, used, swaps };
 }

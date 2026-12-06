@@ -73,6 +73,7 @@ export default async function PantryPage({ searchParams }: PageProps<"/pantry">)
                       {r.cooks > 0 && <> · {r.cooks} cooks</>}
                     </p>
                     {r.missing.length > 0 && <p className="text-sm">Need: {r.missing.join(", ")}</p>}
+                    {r.swaps.length > 0 && <p className="text-sm text-muted">Swap: {r.swaps.join("; ")}</p>}
                   </div>
                 </li>
               ))}

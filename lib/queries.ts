@@ -1,5 +1,6 @@
 /** Read queries for pages. */
 import "server-only";
+import { swapsFor } from "./substitutions";
 import { getDb } from "./db";
 import { differencesLine, type IngredientMeta, type RecipeDiff, computeDiff } from "./diff";
 import { globalMeanOf, rankDish, sortRanked, type LogForRanking, type SortMode } from "./ranking";
@@ -300,6 +301,7 @@ export async function pantrySearch(haveText: string[], opts: { basics: boolean; 
   const parentOf = new Map(ingredients.map((i) => [i.id, i.parent_id]));
   const covered = expandHave(new Set(recognised.map((r) => r.id)), parentOf);
   const staples = new Set(ingredients.filter((i) => i.is_staple || (opts.basics && PANTRY_BASICS.includes(i.name))).map((i) => i.id));
+  const swappable = pantrySwaps(ingredients, covered, staples);
 
   const rows = await db.query<{
     recipe_id: string; title: string; dish_name: string; dish_slug: string; hero_photo_path: string | null;
@@ -326,12 +328,29 @@ export async function pantrySearch(haveText: string[], opts: { basics: boolean; 
   for (const l of logs) if (l.status === "visible" && authorOf.get(l.recipeId) !== l.userId) counted.set(l.recipeId, (counted.get(l.recipeId) ?? 0) + 1);
 
   const results = [...byRecipe.entries()]
-    .map(([id, e]) => ({ id, ...e, ...missingFor(e.lines, covered, staples), cooks: counted.get(id) ?? 0 }))
+    .map(([id, e]) => ({ id, ...e, ...missingFor(e.lines, covered, staples, swappable), cooks: counted.get(id) ?? 0 }))
     .filter((r) => r.used > 0 && r.missing.length <= opts.maxMissing)
     .sort((a, b) => a.missing.length - b.missing.length || b.used - a.used || b.cooks - a.cooks)
     .slice(0, 60)
-    .map((r) => ({ id: r.id, title: r.title, dish_name: r.dish_name, dish_slug: r.dish_slug, hero_photo_path: r.hero_photo_path, missing: r.missing, used: r.used, cooks: r.cooks }));
+    .map((r) => ({ id: r.id, title: r.title, dish_name: r.dish_name, dish_slug: r.dish_slug, hero_photo_path: r.hero_photo_path, missing: r.missing, used: r.used, swaps: r.swaps, cooks: r.cooks }));
   return { recognised, unknown, results };
+}
+
+/** Ingredients you don't have but can swap for with what you do have (curated swaps only). */
+function pantrySwaps(ingredients: { id: string; name: string; parent_id: string | null }[], covered: Set<string>, staples: Set<string>) {
+  const nameOf = new Map(ingredients.map((i) => [i.id, i.name]));
+  const idOf = new Map(ingredients.map((i) => [i.name, i.id]));
+  const info = new Map(ingredients.map((i) => [i.name, { id: i.id, name: i.name, flags: [], category: "", parent: i.parent_id ? nameOf.get(i.parent_id) ?? null : null }]));
+  const out = new Map<string, string>();
+  for (const i of ingredients) {
+    if (covered.has(i.id) || staples.has(i.id)) continue;
+    const ok = swapsFor(i.name, info).find((s) =>
+      s.to.every((t) => { const id = idOf.get(t.name); return !!id && (covered.has(id) || staples.has(id)); }) &&
+      s.to.some((t) => covered.has(idOf.get(t.name)!)),
+    );
+    if (ok) out.set(i.id, ok.to.map((t) => t.name).join(" + "));
+  }
+  return out;
 }
 
 /* ---------- comments, reports, moderation ---------- */
@@ -505,4 +524,15 @@ export async function getFeedback(limit = 30) {
       order by (f.status = 'new') desc, f.created_at desc limit $1`,
     [limit],
   );
+}
+
+/** Name, flags, category and parent of every ingredient, for swaps (lib/substitutions.ts). */
+export async function getIngredientInfo() {
+  const db = await getDb();
+  const rows = await db.query<{ id: string; name: string; flags: string[] | null; category: string; parent: string | null }>(
+    `select i.id, i.name, i.flags, i.category, p.name as parent
+       from ingredients i left join ingredients p on p.id = i.parent_id`,
+  );
+  const list = rows.map((r) => ({ ...r, flags: r.flags ?? [] }));
+  return { byId: new Map(list.map((i) => [i.id, i])), byName: new Map(list.map((i) => [i.name, i])) };
 }
