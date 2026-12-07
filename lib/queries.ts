@@ -206,8 +206,8 @@ export async function getDishRecipesBrief(dishId: string) {
 
 export async function getProfile(username: string) {
   const db = await getDb();
-  const [p] = await db.query<{ id: string; username: string; display_name: string; bio: string | null; created_at: string }>(
-    "select id, username, display_name, bio, created_at from profiles where username = $1",
+  const [p] = await db.query<{ id: string; username: string; display_name: string; bio: string | null; status: string; created_at: string }>(
+    "select id, username, display_name, bio, status, created_at from profiles where username = $1",
     [username],
   );
   if (!p) return null;
@@ -563,14 +563,14 @@ export async function getFeed(userId: string, limit = 40): Promise<FeedItem[]> {
               l.rating, l.changes_text, l.photo_path, null as parent_title
          from cook_logs l join recipes r on r.id = l.recipe_id join dishes d on d.id = r.dish_id join profiles p on p.id = l.user_id
         where l.user_id in (select followee_id from follows where follower_id = $1)
-          and l.status = 'visible' and r.status = 'published' and d.status = 'active' and p.status <> 'blocked'
+          and l.status = 'visible' and r.status = 'published' and d.status = 'active' and p.status = 'active'
        union all
        select 'version', r.id, r.published_at, p.username, p.display_name, r.id, r.title, d.name,
               null, null, r.photo_path, pr.title
          from recipes r join dishes d on d.id = r.dish_id join profiles p on p.id = r.author_id
          left join recipes pr on pr.id = r.parent_id
         where r.author_id in (select followee_id from follows where follower_id = $1)
-          and r.status = 'published' and d.status = 'active' and p.status <> 'blocked'
+          and r.status = 'published' and d.status = 'active' and p.status = 'active'
      ) x order by at desc limit $2`,
     [userId, limit],
   );
@@ -587,7 +587,7 @@ export async function getSuggestedCooks(userId: string | null, limit = 6) {
               (select count(*)::int from recipes r where r.author_id = p.id and r.status = 'published'
                  and coalesce(r.source_note, '') not ilike '%starter recipe%') as versions
          from profiles p
-        where p.status <> 'blocked' and p.id is distinct from $1::uuid
+        where p.status = 'active' and p.id is distinct from $1::uuid
           and not exists (select 1 from follows f where f.follower_id = $1::uuid and f.followee_id = p.id)
      ) x
      where cooks + versions > 0

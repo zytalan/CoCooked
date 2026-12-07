@@ -418,3 +418,49 @@ Method
   await expect(page.getByLabel("Got butter")).toHaveCount(0);
   await expect(page.getByText(/For: Mei's miso brownies/)).toBeVisible();
 });
+
+test("privacy page, download your data, delete your account", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("contentinfo").getByRole("link", { name: "Privacy" }).click();
+  await expect(page.getByRole("heading", { name: "Privacy", exact: true })).toBeVisible();
+
+  await page.context().clearCookies();
+  await page.goto("/signup");
+  await page.getByLabel("Your name").fill("Leaving Lee");
+  await page.getByLabel("Pick a username").fill("leaving_lee");
+  await page.getByRole("button", { name: "Create account" }).click();
+  await expect(page.getByRole("banner").getByRole("link", { name: "Leaving Lee" })).toBeVisible();
+
+  await page.goto("/d/brownies/new");
+  await page.getByLabel("Title").fill("Lee's fudgy brownies");
+  await page.getByLabel("Ingredients, one per line").fill("200 g dark chocolate\n150 g butter\n3 eggs\n200 g sugar\n80 g flour");
+  await page.getByLabel("Steps, one per line").fill("Melt chocolate and butter.\nWhisk in eggs and sugar.\nFold in flour and bake 25 minutes.");
+  await page.getByRole("button", { name: "Publish my version" }).click();
+  await expect(page.getByRole("heading", { name: "Lee's fudgy brownies" })).toBeVisible();
+  const recipeUrl = page.url();
+  await page.getByRole("link", { name: "I cooked it" }).click();
+  await page.getByLabel("4 stars").check({ force: true });
+  await page.getByRole("button", { name: "Log my cook" }).click();
+  await expect(page.getByText("Cook logged.")).toBeVisible();
+
+  const data = await (await page.request.get("/account/export")).json();
+  expect(data.profile.username).toBe("leaving_lee");
+  expect(data.recipes.map((r: { title: string }) => r.title)).toContain("Lee's fudgy brownies");
+  expect(data.cook_logs).toHaveLength(1);
+
+  await page.goto("/account");
+  const confirm = page.locator("#delete_confirm");
+  await confirm.fill("someone_else");
+  await page.getByRole("button", { name: "Delete my account" }).click();
+  await expect(page.getByText("Type your username, leaving_lee, to confirm.")).toBeVisible();
+  await confirm.fill("leaving_lee");
+  await page.getByRole("button", { name: "Delete my account" }).click();
+  await expect(page.getByRole("heading", { name: "Your account is deleted" })).toBeVisible();
+  await expect(page.getByRole("banner").getByRole("link", { name: "Sign in" })).toBeVisible();
+
+  await page.goto(recipeUrl);
+  await expect(page.getByRole("heading", { name: "Lee's fudgy brownies" })).toBeVisible();
+  await expect(page.getByRole("main").getByText("Former cook").first()).toBeVisible();
+  await page.goto("/u/leaving_lee");
+  await expect(page.getByRole("heading", { name: "Nothing cooking here" }).filter({ visible: true })).toBeVisible();
+});

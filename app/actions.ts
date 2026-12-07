@@ -56,7 +56,7 @@ export async function signIn(_: unknown, form: FormData) {
   const parsed = username.safeParse(form.get("username"));
   if (!parsed.success) return { error: "Enter your username." };
   const db = await getDb();
-  const [p] = await db.query<{ id: string }>("select id from profiles where username = $1", [parsed.data]);
+  const [p] = await db.query<{ id: string }>("select id from profiles where username = $1 and status <> 'deleted'", [parsed.data]);
   if (!p) return { error: "No cook with that username. New here? Create an account below." };
   await setDevSession(p.id);
   redirect(safeNext(form.get("next")));

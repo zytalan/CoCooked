@@ -50,7 +50,7 @@ async function devUser(): Promise<CurrentUser | null> {
   if (!mac || mac.length !== expected.length || !crypto.timingSafeEqual(Buffer.from(mac), Buffer.from(expected)))
     return null;
   const db = await getDb();
-  const [u] = await db.query<CurrentUser>(`select ${PROFILE_COLS} from profiles where id = $1`, [id]);
+  const [u] = await db.query<CurrentUser>(`select ${PROFILE_COLS} from profiles where id = $1 and status <> 'deleted'`, [id]);
   return u ?? null;
 }
 

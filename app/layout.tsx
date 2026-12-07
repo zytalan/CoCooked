@@ -57,6 +57,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <footer className="border-t border-line py-4 text-center text-xs text-muted">
           <p>
             Recipes are shared under {config.recipeLicence.label} · forks credit their ancestors ·{" "}
+            <Link href="/privacy" className="link">Privacy</Link> ·{" "}
             <Suspense fallback={<a href="/feedback" className="link">Feedback</a>}>
               <FeedbackLink />
             </Suspense>
