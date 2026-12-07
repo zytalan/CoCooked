@@ -63,6 +63,7 @@ You don't need to run any SQL by hand. Tables are created on deploy.
 | `SUPABASE_SERVICE_ROLE_KEY` (or `SUPABASE_SECRET_KEY`) | Supabase service key, used only on the server to store photos and backups, and to remove the sign-in when someone deletes their account. The Vercel Supabase integration adds it | yes, for photos, backups and account deletion |
 | `CRON_SECRET` | Production only: a long random string. Vercel sends it to the daily backup job; without it the job refuses to run | yes, for backups |
 | `ANTHROPIC_API_KEY` | Claude API key for paste-a-recipe. Without it, pasted recipes are split by simple rules instead (still works for most tidy recipes). Uses Claude Haiku 5.5, a fraction of a cent per recipe; limited to 15 imports an hour per person | optional |
+| `CONTACT_EMAIL` | Address shown on /privacy and /terms for privacy requests and copyright complaints (GDPR and Quebec Law 25 expect a contact). Without it those pages point to the feedback form | recommended |
 | `DATABASE_CA_CERT` | Supabase's CA certificate (Database Settings → SSL) for full TLS verification | optional |
 
 3. Deploy. In the build log you should see `db:setup: applied 0001_core.sql`

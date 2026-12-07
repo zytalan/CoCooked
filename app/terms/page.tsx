@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { ContactLine } from "@/components/contact-line";
 import { config } from "@/lib/config";
 
 export const metadata: Metadata = { title: "Terms" };
@@ -30,7 +31,10 @@ export default function TermsPage() {
       <section>
         <h2 className="mb-1 text-lg font-medium">Your account</h2>
         <ul className="list-disc pl-5">
-          <li>You need to be at least 13 to have an account.</li>
+          <li>
+            You need to be at least 13 to have an account, or older if the law where you live sets a higher age for
+            using a service like this without a parent&apos;s permission.
+          </li>
           <li>One person per account. Keep your password to yourself; you&apos;re responsible for what your account posts.</li>
           <li>
             You can download your data or delete your account at any time from{" "}
@@ -56,6 +60,14 @@ export default function TermsPage() {
             in the source note. Don&apos;t paste someone else&apos;s published recipe text or photos word for word.
           </li>
         </ul>
+      </section>
+
+      <section id="copyright">
+        <h2 className="mb-1 text-lg font-medium">If something here copies your work</h2>
+        <p>
+          Use the Report link on it and pick &ldquo;Copied without permission&rdquo;, or <ContactLine from="/terms" />. Say what was
+          copied and where your original is. We remove material that infringes, and repeat infringers lose their accounts.
+        </p>
       </section>
 
       <section>
@@ -99,10 +111,11 @@ export default function TermsPage() {
       </section>
 
       <section>
-        <h2 className="mb-1 text-lg font-medium">Changes and questions</h2>
+        <h2 className="mb-1 text-lg font-medium">Law, changes and questions</h2>
         <p>
-          If these terms change in a way that matters, the site will say so before the change applies. Questions go
-          through the <Link href="/feedback?from=/terms" className="link">feedback form</Link>.
+          These terms are governed by the laws of Ontario, Canada. That doesn&apos;t take away any protection the law
+          where you live gives you that can&apos;t be waived. If these terms change in a way that matters, the site will
+          say so before the change applies. For questions, <ContactLine from="/terms" />.
         </p>
       </section>
     </article>
