@@ -3,7 +3,7 @@ import type { Db } from "./db-core";
 /** What happens to each kind of data when someone deletes their account (shown on /account and /privacy). */
 export const DELETION_SUMMARY = {
   deleted: "cook logs and their photos, comments, follows, drafts, feedback, reports you filed, and your name, bio and sign-in",
-  kept: "recipes you published stay up under their licence, credited to “Former cook”, so forks and other cooks' logs still make sense",
+  kept: "recipes you published stay up under their licence, credited to “Former cook”, so twists and other cooks' logs still make sense",
 } as const;
 
 export type DeletionResult = { photoKeys: string[]; authUserId: string | null };
@@ -67,7 +67,7 @@ export async function exportAccountData(db: Db, profileId: string) {
   const one = async (sql: string) => db.query(sql, [profileId]);
   const [profile] = await one("select username, display_name, bio, role, status, created_at from profiles where id = $1");
   return {
-    format: "cocooked-account-export",
+    format: "twistdish-account-export",
     exported_at: new Date().toISOString(),
     profile,
     recipes: await one(

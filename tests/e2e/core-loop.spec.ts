@@ -40,14 +40,14 @@ test("join → browse dish → compare → log a cook → fork", async ({ page }
   await page.getByRole("link", { name: /Eggless tiramisu with whipped cream/ }).first().click();
 
   // Fork it.
-  await page.getByRole("link", { name: "Fork this version" }).click();
+  await page.getByRole("link", { name: "Twist this version" }).click();
   await page.getByLabel("Title").fill("Eggless tiramisu with rum");
   await page.getByLabel("What's different about it?").fill("A splash of rum for grown-ups.");
   const ing = page.getByLabel("Ingredients, one per line");
   await ing.fill((await ing.inputValue()) + "\n30 ml dark rum");
   await page.getByRole("button", { name: "Preview changes" }).click();
   await expect(page.getByText("+ dark rum")).toBeVisible();
-  await page.getByRole("button", { name: "Publish fork" }).click();
+  await page.getByRole("button", { name: "Publish twist" }).click();
 
   await expect(page.getByRole("heading", { name: "Eggless tiramisu with rum" })).toBeVisible();
   await expect(page.getByText("uses dark rum").first()).toBeVisible();
@@ -80,7 +80,7 @@ test("visitors can browse without signing in; cooking asks them to sign in", asy
   await page.goto("/d/tiramisu");
   await page.getByRole("link", { name: /Rum tiramisu, a bit less sweet/ }).first().click();
   await expect(page.getByRole("heading", { name: "Ingredients" })).toBeVisible();
-  await expect(page.getByText("to log a cook or fork this recipe")).toBeVisible();
+  await expect(page.getByText("to log a cook or twist this recipe")).toBeVisible();
 
   // Gated action → sign in → back where they were going.
   await page.getByRole("link", { name: "I cooked it" }).click();
@@ -340,7 +340,7 @@ test("make it alcohol-free: a draft fork with swaps filled in", async ({ page })
   await expect(page.getByLabel("Ingredients, one per line")).toHaveValue(/white grape juice/);
   await expect(page.getByLabel("Ingredients, one per line")).not.toHaveValue(/marsala/i);
   await expect(page.getByLabel("What's different about it?")).toHaveValue(/^Alcohol-free version: marsala → white grape juice/);
-  await page.getByRole("button", { name: "Publish fork" }).click();
+  await page.getByRole("button", { name: "Publish twist" }).click();
   await expect(page.getByRole("heading", { name: "Classic tiramisu with Marsala (alcohol-free)" })).toBeVisible();
   await expect(page.getByText("⚠ Contains alcohol.").filter({ visible: true })).toHaveCount(0);
   await expect(page.getByText("untested-swap").filter({ visible: true })).toBeVisible();
@@ -423,9 +423,13 @@ test("privacy page, download your data, delete your account", async ({ page }) =
   await page.goto("/");
   await page.getByRole("contentinfo").getByRole("link", { name: "Privacy" }).click();
   await expect(page.getByRole("heading", { name: "Privacy", exact: true })).toBeVisible();
+  await page.getByRole("contentinfo").getByRole("link", { name: "Terms" }).click();
+  await expect(page.getByRole("heading", { name: "Terms", exact: true })).toBeVisible();
+  await expect(page.locator("#recipes").getByRole("link", { name: "CC BY-NC-SA 4.0" })).toBeVisible();
 
   await page.context().clearCookies();
   await page.goto("/signup");
+  await expect(page.getByText("By creating an account you agree to the").filter({ visible: true })).toBeVisible();
   await page.getByLabel("Your name").fill("Leaving Lee");
   await page.getByLabel("Pick a username").fill("leaving_lee");
   await page.getByRole("button", { name: "Create account" }).click();
@@ -437,6 +441,7 @@ test("privacy page, download your data, delete your account", async ({ page }) =
   await page.getByLabel("Steps, one per line").fill("Melt chocolate and butter.\nWhisk in eggs and sugar.\nFold in flour and bake 25 minutes.");
   await page.getByRole("button", { name: "Publish my version" }).click();
   await expect(page.getByRole("heading", { name: "Lee's fudgy brownies" })).toBeVisible();
+  await expect(page.getByRole("main").getByRole("link", { name: "CC BY-NC-SA 4.0" }).first()).toBeVisible();
   const recipeUrl = page.url();
   await page.getByRole("link", { name: "I cooked it" }).click();
   await page.getByLabel("4 stars").check({ force: true });

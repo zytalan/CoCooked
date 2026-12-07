@@ -4,17 +4,17 @@
  * for anything a translator would need to touch.
  */
 const en = {
-  appName: "CoCooked",
+  appName: "TwistDish",
   tagline: "Every version of a dish, ranked by people who actually made it.",
   needsCooks: "Needs cooks",
   needsCooksHint: (n: number) => `Fewer than ${n} people have logged a cook. Try one and your rating decides where it lands.`,
   iCookedIt: "I cooked it",
-  fork: "Fork this version",
+  fork: "Twist this version",
   compare: "Compare",
   familyTree: "Family tree",
   cooks: (n: number) => (n === 1 ? "1 cook" : `${n} cooks`),
   versions: (n: number) => (n === 1 ? "1 version" : `${n} versions`),
-  forks: (n: number) => (n === 1 ? "1 fork" : `${n} forks`),
+  forks: (n: number) => (n === 1 ? "1 twist" : `${n} twists`),
   tag: {
     sweeter: "sweeter",
     less_sweet: "less sweet",
@@ -32,7 +32,7 @@ const en = {
     harder: "harder",
     would_cook_again: "would cook again",
   } as Record<string, string>,
-  sort: { top: "Top", newest: "Newest", forked: "Most forked" },
+  sort: { top: "Top", newest: "Newest", forked: "Most twisted" },
   difficulty: ["", "Easy", "Medium", "Hard"],
   safety: {
     raw_egg_risk:

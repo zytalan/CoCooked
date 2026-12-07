@@ -93,7 +93,7 @@ export async function exportAll(db: Db): Promise<Backup> {
 export const encodeBackup = (b: Backup) => gzipSync(JSON.stringify(b));
 export function decodeBackup(bytes: Uint8Array): Backup {
   const b = JSON.parse(gunzipSync(bytes).toString("utf8")) as Backup;
-  if (b.format !== "cocooked-backup") throw new Error("Not a CoCooked backup file.");
+  if (b.format !== "cocooked-backup") throw new Error("Not a TwistDish backup file.");
   return b;
 }
 

@@ -1,4 +1,5 @@
 import "server-only";
+import { licenceInfo } from "./config";
 import { photoUrl } from "./storage";
 import { getRecipeLines, type RecipeRow } from "./queries";
 
@@ -16,5 +17,6 @@ export async function editorDefaultsFor(recipe: RecipeRow) {
     steps: recipe.steps.map((s) => s.text).join("\n"),
     sourceNote: recipe.source_note ?? "",
     photo: photoUrl(recipe.photo_path),
+    licenceLabel: licenceInfo(recipe.licence).label,
   };
 }

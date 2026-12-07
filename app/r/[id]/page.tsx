@@ -5,7 +5,7 @@ import { Comments } from "@/components/comments";
 import { GroceryButton } from "@/components/grocery-button";
 import { Differences, RecipeMeta, Stars, UserLink } from "@/components/ui";
 import { currentUser, requireUser } from "@/lib/auth";
-import { config } from "@/lib/config";
+import { config, licenceInfo } from "@/lib/config";
 import { differencesLine } from "@/lib/diff";
 import { ancestry, descendants } from "@/lib/lineage";
 import { canSeeDish, getCookLogs, getDish, getDishBoard, getDishRecipesBrief, getIngredientInfo, getRecipe, getRecipeLines, getStoredDiff } from "@/lib/queries";
@@ -37,7 +37,7 @@ export async function generateMetadata({ params }: PageProps<"/r/[id]">): Promis
   const description = [
     changes.length ? `${dish.name}, changed: ${changes.join(", ")}.` : null,
     recipe.summary || null,
-    `By ${recipe.author_name} on CoCooked.`,
+    `By ${recipe.author_name} on TwistDish.`,
   ].filter(Boolean).join(" ");
   return {
     title: `${recipe.title} · ${dish.name}`,
@@ -103,7 +103,7 @@ export default async function RecipePage({ params, searchParams }: PageProps<"/r
     recipeYield: recipe.servings ? `${recipe.servings} servings` : undefined,
     totalTime: isoDuration(recipe.total_minutes),
     keywords: recipe.tags.join(", ") || undefined,
-    license: config.recipeLicence.url,
+    license: licenceInfo(recipe.licence).url,
     recipeIngredient: lines.map((l) => l.original_text),
     recipeInstructions: recipe.steps.map((s) => ({ "@type": "HowToStep", text: s.text })),
     aggregateRating:
@@ -137,7 +137,7 @@ export default async function RecipePage({ params, searchParams }: PageProps<"/r
           by <UserLink username={recipe.author_username} name={recipe.author_name} />
           {recipe.revision > 1 && <> · revision {recipe.revision}</>}
           {" · "}
-          <a href={config.recipeLicence.url} className="link" rel="license">{config.recipeLicence.label}</a>
+          <a href={licenceInfo(recipe.licence).url} className="link" rel="license">{licenceInfo(recipe.licence).label}</a>
         </p>
         {recipe.summary && <p>{recipe.summary}</p>}
         <RecipeMeta servings={recipe.servings} minutes={recipe.total_minutes} difficulty={recipe.difficulty} />
@@ -179,7 +179,7 @@ export default async function RecipePage({ params, searchParams }: PageProps<"/r
         </div>
         {!user && (
           <p className="text-xs text-muted">
-            <Link href={`/signin?next=/r/${id}`} className="link">Sign in</Link> to log a cook or fork this recipe.
+            <Link href={`/signin?next=/r/${id}`} className="link">Sign in</Link> to log a cook or twist this recipe.
           </p>
         )}
       </header>

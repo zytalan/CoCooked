@@ -2,7 +2,7 @@
  * World starter set: 10 popular home-cooked dishes from each of China, Japan,
  * Korea, the USA, Italy and France (60 dishes, one starter recipe each).
  *
- * Recipe text is written for CoCooked (CC BY-SA like everything else here);
+ * Recipe text is written for TwistDish (CC BY-NC-SA like other recipes here);
  * it follows common home practice and is NOT yet cook-tested, so every
  * recipe starts in "Needs cooks". Why each dish was picked: SOURCES.md.
  * Photos come from Wikimedia Commons under open licences; credits live in

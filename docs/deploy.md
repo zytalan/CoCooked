@@ -1,4 +1,4 @@
-# Deploying CoCooked (Vercel + Supabase)
+# Deploying TwistDish (Vercel + Supabase)
 
 Vercel runs the app. Supabase provides Postgres (data) and Auth (sign-in).
 The embedded database used in local dev can't run on Vercel: its filesystem is
@@ -30,7 +30,7 @@ Do the Supabase part first; you'll paste its values into Vercel.
      https://myaccount.google.com/apppasswords → create an app password.
    - Authentication → Emails → SMTP Settings → Enable custom SMTP. Host
      `smtp.gmail.com`, port `587`, username and sender email = your Gmail
-     address, password = the 16-character app password, sender name `CoCooked`.
+     address, password = the 16-character app password, sender name `TwistDish`.
    - Authentication → Rate Limits: custom SMTP starts at 30 emails/hour;
      raise it (e.g. 100) if needed. Gmail allows about 500 a day.
    With your own domain later, Resend, Brevo or Postmark deliver better.
@@ -63,6 +63,7 @@ You don't need to run any SQL by hand. Tables are created on deploy.
 | `SUPABASE_SERVICE_ROLE_KEY` (or `SUPABASE_SECRET_KEY`) | Supabase service key, used only on the server to store photos and backups, and to remove the sign-in when someone deletes their account. The Vercel Supabase integration adds it | yes, for photos, backups and account deletion |
 | `CRON_SECRET` | Production only: a long random string. Vercel sends it to the daily backup job; without it the job refuses to run | yes, for backups |
 | `ANTHROPIC_API_KEY` | Claude API key for paste-a-recipe. Without it, pasted recipes are split by simple rules instead (still works for most tidy recipes). Uses Claude Haiku 5.5, a fraction of a cent per recipe; limited to 15 imports an hour per person | optional |
+| `CONTACT_EMAIL` | Address shown on /privacy and /terms for privacy requests and copyright complaints (GDPR and Quebec Law 25 expect a contact). Without it those pages point to the feedback form | recommended |
 | `DATABASE_CA_CERT` | Supabase's CA certificate (Database Settings → SSL) for full TLS verification | optional |
 
 3. Deploy. In the build log you should see `db:setup: applied 0001_core.sql`

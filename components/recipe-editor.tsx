@@ -17,6 +17,8 @@ export type EditorDefaults = {
   sourceNote?: string;
   /** URL of the current photo (edit mode only). */
   photo?: string | null;
+  /** Licence label a fork inherits from its parent (ShareAlike). */
+  licenceLabel?: string;
 };
 
 export function RecipeEditor({ mode, sourceId, defaults }: { mode: "fork" | "edit" | "new"; sourceId: string; defaults: EditorDefaults }) {
@@ -128,12 +130,13 @@ export function RecipeEditor({ mode, sourceId, defaults }: { mode: "fork" | "edi
         <button type="button" onClick={() => run(previewAction, false)} className="btn-ghost" disabled={previewing}>
           {mode === "new" ? "Check ingredients" : "Preview changes"}
         </button>
-        <button className="btn" disabled={saving}>{mode === "fork" ? "Publish fork" : mode === "new" ? "Publish my version" : "Save new revision"}</button>
+        <button className="btn" disabled={saving}>{mode === "fork" ? "Publish twist" : mode === "new" ? "Publish my version" : "Save new revision"}</button>
       </div>
       {mode !== "edit" && (
         <p className="text-xs text-muted">
-          Publishing shares your version under {config.recipeLicence.label}
-          {mode === "fork" ? ", credited to the version you forked." : "."}
+          Publishing shares your version under{" "}
+          <a href="/terms#recipes" className="link">{defaults.licenceLabel ?? config.recipeLicence.label}</a>
+          {mode === "fork" ? ", credited to the version you twisted." : "."}
         </p>
       )}
     </form>

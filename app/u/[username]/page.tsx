@@ -29,7 +29,7 @@ export default async function ProfilePage({ params }: PageProps<"/u/[username]">
         {profile.status === "deleted" && <p className="mt-2 text-sm text-muted">This cook deleted their account. Their published recipes stay up.</p>}
         <p className="mt-3 text-sm">
           Their versions inspired <strong>{t.forks(credit.forks_inspired)}</strong> and{" "}
-          <strong>{t.cooks(credit.cooks_inspired)}</strong> on those forks.
+          <strong>{t.cooks(credit.cooks_inspired)}</strong> on those twists.
         </p>
       </header>
       {pending.length > 0 && (
@@ -51,7 +51,7 @@ export default async function ProfilePage({ params }: PageProps<"/u/[username]">
           {recipes.map((r) => (
             <li key={r.id}>
               <Link href={`/r/${r.id}`} className="link">{r.title}</Link>
-              <span className="text-muted"> · {r.dish_name}{r.parent_id ? " · fork" : ""}</span>
+              <span className="text-muted"> · {r.dish_name}{r.parent_id ? " · twist" : ""}</span>
             </li>
           ))}
         </ul>

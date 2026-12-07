@@ -88,9 +88,12 @@ export async function recomputeDiff(db: Db, recipeId: string) {
 
 export async function publishRecipe(db: Db, input: RecipeInput): Promise<string> {
   return db.transaction(async (tx) => {
+    // ShareAlike: a fork carries its parent's licence; an original gets the site default.
+    let licence: string = config.recipeLicence.id;
     if (input.parentId) {
-      const [p] = await tx.query<{ dish_id: string }>("select dish_id from recipes where id = $1", [input.parentId]);
-      if (!p || p.dish_id !== input.dishId) throw new Error("A fork must belong to the same dish as its parent.");
+      const [p] = await tx.query<{ dish_id: string; licence: string }>("select dish_id, licence from recipes where id = $1", [input.parentId]);
+      if (!p || p.dish_id !== input.dishId) throw new Error("A twist must belong to the same dish as its original.");
+      licence = p.licence;
     }
     const [{ id }] = await tx.query<{ id: string }>(
       `insert into recipes (dish_id, parent_id, author_id, title, summary, servings, total_minutes,
@@ -100,7 +103,7 @@ export async function publishRecipe(db: Db, input: RecipeInput): Promise<string>
         input.dishId, input.parentId, input.authorId, input.title, input.summary, input.servings,
         input.totalMinutes, input.difficulty,
         JSON.stringify(input.steps.map((text, i) => ({ n: i + 1, text }))),
-        input.tags, input.sourceNote, config.recipeLicence.id, input.publishedAt ?? new Date(), input.photoPath ?? null,
+        input.tags, input.sourceNote, licence, input.publishedAt ?? new Date(), input.photoPath ?? null,
       ],
     );
     await writeLines(tx, id, input.lines);

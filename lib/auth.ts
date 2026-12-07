@@ -4,7 +4,7 @@
  *   NEXT_PUBLIC_SUPABASE_URL and a publishable/anon key are set.
  * - Dev sign-in (local only): username, HMAC-signed cookie.
  *   Refused on Vercel unless ALLOW_DEV_AUTH=1.
- * Either way, cooking and forking need a CoCooked profile. Creating one needs
+ * Either way, cooking and forking need a TwistDish profile. Creating one needs
  * an invite code only when config.inviteOnly is on (D5).
  */
 import "server-only";
@@ -55,7 +55,7 @@ async function devUser(): Promise<CurrentUser | null> {
 }
 
 // ---------- supabase mode ----------
-/** The signed-in Supabase account, whether or not it has a CoCooked profile yet. */
+/** The signed-in Supabase account, whether or not it has a TwistDish profile yet. */
 export async function currentIdentity(): Promise<Identity | null> {
   if (authMode() !== "supabase") return null;
   const supabase = await supabaseServer();

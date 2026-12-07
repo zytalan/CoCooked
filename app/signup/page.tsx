@@ -28,6 +28,12 @@ export default async function SignUpPage({ searchParams }: PageProps<"/signup">)
           )}
         </>
       )}
+      {!config.inviteOnly && (
+        <p className="mt-3 text-xs text-muted">
+          By creating an account you agree to the <Link href="/terms" className="link">Terms</Link> and{" "}
+          <Link href="/privacy" className="link">Privacy</Link> notes.
+        </p>
+      )}
       <p className="mt-6 border-t border-line pt-4 text-sm">
         Already have an account? <Link href={signInHref} className="link">Sign in</Link>
       </p>

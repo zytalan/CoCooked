@@ -62,8 +62,8 @@ picks as a reasonable starting set, not a ranking.
   crêpes added.
 
 ## Licensing
-- Recipe text in `*.json` is original writing for CoCooked, published under the site
-  licence (CC BY-SA 4.0, spec D1). Ingredient lists and methods follow common practice.
+- Recipe text in `*.json` is original writing for TwistDish, published under the site
+  licence (CC BY-NC-SA 4.0 since 2026-12-07, spec D1). Ingredient lists and methods follow common practice.
 - Photos in `public/dishes/` come from Wikimedia Commons. Author, licence and source page
   for each are in `photos.json` and shown under the photo on the dish page. Some licences
   are share-alike (CC BY-SA); keep the credit line when reusing them.

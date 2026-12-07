@@ -35,7 +35,7 @@ export default async function ForkPage({ params, searchParams }: PageProps<"/r/[
     <div className="mx-auto flex max-w-2xl flex-col gap-4">
       <p className="text-sm"><Link href={`/r/${id}`} className="link">← {recipe.title}</Link></p>
       <h1 className="text-2xl font-semibold">
-        {goal ? `Make “${recipe.title}” ${goal.id === "no-raw-egg" ? "with pasteurized eggs" : goal.label}` : `Fork “${recipe.title}”`}
+        {goal ? `Make “${recipe.title}” ${goal.id === "no-raw-egg" ? "with pasteurized eggs" : goal.label}` : `Twist “${recipe.title}”`}
       </h1>
       {plan ? (
         <section className="card flex flex-col gap-2 text-sm" aria-label="Swaps in this draft">

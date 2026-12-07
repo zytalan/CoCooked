@@ -187,7 +187,7 @@ export async function signInWithGoogle(form: FormData) {
   redirect(data.url);
 }
 
-/** After the first Supabase sign-in: name + username (+ invite code if required) → CoCooked profile. */
+/** After the first Supabase sign-in: name + username (+ invite code if required) → TwistDish profile. */
 export async function completeProfile(_: unknown, form: FormData) {
   const identity = await currentIdentity();
   if (!identity) redirect("/");
@@ -336,7 +336,7 @@ export async function saveRecipe(_: EditorState, form: FormData): Promise<Editor
   let id = d.source_id;
   if (d.mode === "edit") {
     if (!config.allowRecipeEdits) { await deletePhoto(photo.key); return { error: "Editing is turned off." }; }
-    if (src.author_id !== user.id) { await deletePhoto(photo.key); return { error: "Only the author can edit this version. Fork it instead." }; }
+    if (src.author_id !== user.id) { await deletePhoto(photo.key); return { error: "Only the author can edit this version. Twist it instead." }; }
     const removing = form.get("remove_photo") === "on";
     const photoPath = photo.key ?? (removing ? null : undefined);
     await updateRecipe(db, d.source_id, { ...fields, photoPath });

@@ -20,7 +20,7 @@ const users = [
 ];
 
 const dishes = [
-  { slug: "tiramisu", name: "Tiramisu", description: "Coffee-soaked ladyfingers layered with mascarpone cream. The first CoCooked dish." },
+  { slug: "tiramisu", name: "Tiramisu", description: "Coffee-soaked ladyfingers layered with mascarpone cream. The first TwistDish dish." },
   { slug: "panna-cotta", name: "Panna cotta", description: "Set sweet cream, wobbly and simple." },
   { slug: "brownies", name: "Brownies", description: "Dense chocolate squares. Fudgy, cakey, and everything between." },
 ];
@@ -319,7 +319,7 @@ export async function seedDemo(db: Db, mode: Exclude<SeedMode, "none"> = "full")
       difficulty: w.recipe.difficulty,
       steps: w.recipe.steps,
       tags: w.recipe.tags,
-      sourceNote: "CoCooked starter recipe: written from common home practice, not yet cook-tested",
+      sourceNote: "TwistDish starter recipe: written from common home practice, not yet cook-tested",
       lines: resolveLines(w.recipe.ingredients, aliases),
       publishedAt: daysAgo(2 + (i % 20)),
     });
