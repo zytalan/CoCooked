@@ -16,7 +16,7 @@ export default async function JoinPage({ params, searchParams }: PageProps<"/joi
   const google = process.env.NEXT_PUBLIC_AUTH_GOOGLE === "1";
   return (
     <div className="mx-auto max-w-sm card">
-      <h1 className="text-xl font-semibold">Join CoCooked</h1>
+      <h1 className="text-xl font-semibold">Join TwistDish</h1>
       <p className="mb-4 text-sm text-muted">Invited via {invite.label}</p>
       {!supabase ? (
         <JoinForm code={code} />

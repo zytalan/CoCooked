@@ -37,7 +37,7 @@ export async function generateMetadata({ params }: PageProps<"/r/[id]">): Promis
   const description = [
     changes.length ? `${dish.name}, changed: ${changes.join(", ")}.` : null,
     recipe.summary || null,
-    `By ${recipe.author_name} on CoCooked.`,
+    `By ${recipe.author_name} on TwistDish.`,
   ].filter(Boolean).join(" ");
   return {
     title: `${recipe.title} · ${dish.name}`,
@@ -179,7 +179,7 @@ export default async function RecipePage({ params, searchParams }: PageProps<"/r
         </div>
         {!user && (
           <p className="text-xs text-muted">
-            <Link href={`/signin?next=/r/${id}`} className="link">Sign in</Link> to log a cook or fork this recipe.
+            <Link href={`/signin?next=/r/${id}`} className="link">Sign in</Link> to log a cook or twist this recipe.
           </p>
         )}
       </header>

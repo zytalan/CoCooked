@@ -23,7 +23,7 @@ export default function TermsPage() {
       <section>
         <h2 className="mb-1 text-lg font-medium">The short version</h2>
         <p>
-          CoCooked is a small, non-commercial place to share versions of dishes and say how they turned out. Post
+          TwistDish is a small, non-commercial place to share versions of dishes and say how they turned out. Post
           your own recipes, credit where ideas came from, be kind, and check ingredients yourself if you have allergies.
         </p>
       </section>
@@ -47,13 +47,13 @@ export default function TermsPage() {
       <section id="recipes">
         <h2 className="mb-1 text-lg font-medium">Recipes you publish</h2>
         <p>
-          Every recipe published on CoCooked is shared under{" "}
-          <a href={lic.url} className="link" rel="license">{lic.label}</a>. That means anyone, including CoCooked,
+          Every recipe published on TwistDish is shared under{" "}
+          <a href={lic.url} className="link" rel="license">{lic.label}</a>. That means anyone, including TwistDish,
           may copy and adapt it, as long as they credit the cook, don&apos;t use it commercially, and share their
           version under the same licence.
         </p>
         <ul className="mt-2 list-disc pl-5">
-          <li>A fork keeps the licence of the version it came from, and credits it automatically.</li>
+          <li>A twist keeps the licence of the version it came from, and credits it automatically.</li>
           <li>Recipes published under CC BY-SA 4.0 before {UPDATED} keep that licence. Each recipe page shows its own.</li>
           <li>
             Only publish recipes you wrote or adapted yourself. If you started from a book, site or relative, say so
@@ -73,7 +73,7 @@ export default function TermsPage() {
       <section>
         <h2 className="mb-1 text-lg font-medium">Photos, cook logs and comments</h2>
         <p>
-          You keep the rights to these. By posting them you let CoCooked show them on the site, in link previews and in
+          You keep the rights to these. By posting them you let TwistDish show them on the site, in link previews and in
           its backups. If you delete them, or your account, they stop being shown.
         </p>
       </section>
@@ -94,7 +94,7 @@ export default function TermsPage() {
       <section>
         <h2 className="mb-1 text-lg font-medium">Food safety</h2>
         <p>
-          Recipes come from home cooks and aren&apos;t tested by CoCooked. Allergen, alcohol and diet labels are worked
+          Recipes come from home cooks and aren&apos;t tested by TwistDish. Allergen, alcohol and diet labels are worked
           out automatically from the ingredient list, so they can be wrong or incomplete, and suggested swaps are
           untested until someone cooks them. Read the ingredients yourself, especially when cooking for someone with
           an allergy. You cook at your own risk.
@@ -104,9 +104,9 @@ export default function TermsPage() {
       <section>
         <h2 className="mb-1 text-lg font-medium">The site itself</h2>
         <p>
-          CoCooked is provided as it is, without guarantees, by a single volunteer. Features may change, and the site
+          TwistDish is provided as it is, without guarantees, by a single volunteer. Features may change, and the site
           may pause or close; if it closes for good, you&apos;ll get notice and time to download your data. As far as
-          the law allows, CoCooked isn&apos;t liable for losses from using the site or its recipes.
+          the law allows, TwistDish isn&apos;t liable for losses from using the site or its recipes.
         </p>
       </section>
 

@@ -1,6 +1,6 @@
 {
-  "name": "CoCooked",
-  "short_name": "CoCooked",
+  "name": "TwistDish",
+  "short_name": "TwistDish",
   "description": "Every version of a dish, ranked by people who actually made it.",
   "start_url": "/",
   "display": "standalone",

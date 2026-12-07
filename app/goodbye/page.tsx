@@ -12,7 +12,7 @@ export default function GoodbyePage() {
         &ldquo;Former cook&rdquo;. Daily backups that still hold your data expire within 14 days.
       </p>
       <p className="mt-4 text-sm">
-        <Link href="/" className="link">Back to CoCooked</Link>
+        <Link href="/" className="link">Back to TwistDish</Link>
       </p>
     </div>
   );

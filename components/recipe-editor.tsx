@@ -130,13 +130,13 @@ export function RecipeEditor({ mode, sourceId, defaults }: { mode: "fork" | "edi
         <button type="button" onClick={() => run(previewAction, false)} className="btn-ghost" disabled={previewing}>
           {mode === "new" ? "Check ingredients" : "Preview changes"}
         </button>
-        <button className="btn" disabled={saving}>{mode === "fork" ? "Publish fork" : mode === "new" ? "Publish my version" : "Save new revision"}</button>
+        <button className="btn" disabled={saving}>{mode === "fork" ? "Publish twist" : mode === "new" ? "Publish my version" : "Save new revision"}</button>
       </div>
       {mode !== "edit" && (
         <p className="text-xs text-muted">
           Publishing shares your version under{" "}
           <a href="/terms#recipes" className="link">{defaults.licenceLabel ?? config.recipeLicence.label}</a>
-          {mode === "fork" ? ", credited to the version you forked." : "."}
+          {mode === "fork" ? ", credited to the version you twisted." : "."}
         </p>
       )}
     </form>

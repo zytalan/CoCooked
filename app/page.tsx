@@ -86,7 +86,7 @@ export default async function Home({ searchParams }: PageProps<"/">) {
                     <Link href={`/r/${v.id}`} className="font-medium hover:text-accent">{v.title}</Link>
                     <p className="text-muted">
                       {v.dish_name} · by <Link href={`/u/${v.username}`} className="link">{v.display_name}</Link>
-                      {v.parent_title && <> · forked from {v.parent_title}</>}
+                      {v.parent_title && <> · a twist on {v.parent_title}</>}
                     </p>
                   </li>
                 ))}
@@ -124,8 +124,8 @@ function Intro({ error }: { error: string | null }) {
     <section className="card flex flex-col gap-2 bg-accent-soft">
       <h2 className="text-xl font-semibold leading-tight">{t.tagline}</h2>
       <p className="text-sm">
-        Every dish on CoCooked is a family tree. Browse and compare versions freely; sign in to log a
-        cook, fork a recipe or make your own version.
+        Every dish on TwistDish is a family tree. Browse and compare versions freely; sign in to log a
+        cook, twist a recipe or make your own version.
       </p>
       {error && <p className="text-sm text-accent">{error}</p>}
       <p className="text-sm">

@@ -16,7 +16,7 @@ export default async function NewVersionPage({ params }: PageProps<"/d/[slug]/ne
       <h1 className="text-2xl font-semibold">Your own {dish.name.toLowerCase()}</h1>
       <p className="text-sm text-muted">
         For a version you didn&apos;t start from one on this site, like a family recipe. If you changed someone&apos;s version here,{" "}
-        <Link href={`/d/${slug}`} className="link">fork it instead</Link> so they get the credit.
+        <Link href={`/d/${slug}`} className="link">twist it instead</Link> so they get the credit.
       </p>
       <NewVersionWithPaste
         dishId={dish.id}

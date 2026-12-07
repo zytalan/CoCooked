@@ -30,7 +30,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <header className="border-b border-line bg-surface">
           <div className="mx-auto flex max-w-4xl items-center justify-between gap-4 px-4 py-3">
             <Link href="/" className="text-lg font-semibold tracking-tight">
-              <span className="text-accent">Co</span>Cooked
+              <span className="text-accent">Twist</span>Dish
             </Link>
             <div className="flex items-center gap-2">
               <Link href="/search" aria-label="Search" className="rounded-lg p-2 text-muted hover:bg-accent-soft hover:text-foreground">
@@ -56,7 +56,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         </main>
         <footer className="border-t border-line py-4 text-center text-xs text-muted">
           <p>
-            Recipes are shared under {config.recipeLicence.label} · forks credit their ancestors ·{" "}
+            Recipes are shared under {config.recipeLicence.label} · twists credit their originals ·{" "}
             <Link href="/terms" className="link">Terms</Link> ·{" "}
             <Link href="/privacy" className="link">Privacy</Link> ·{" "}
             <Suspense fallback={<a href="/feedback" className="link">Feedback</a>}>

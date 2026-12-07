@@ -11,7 +11,7 @@ export default async function WelcomePage() {
   const code = (await cookies()).get(INVITE_COOKIE)?.value ?? "";
   return (
     <div className="mx-auto max-w-sm card">
-      <h1 className="text-xl font-semibold">Welcome to CoCooked</h1>
+      <h1 className="text-xl font-semibold">Welcome to TwistDish</h1>
       <p className="mb-4 text-sm text-muted">
         Signed in as {identity.email}. Pick the name and username other cooks will see.
       </p>

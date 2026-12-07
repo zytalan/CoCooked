@@ -23,7 +23,7 @@ export default function PrivacyPage() {
       </header>
 
       <p>
-        CoCooked is a small, non-commercial project run by one person in Ontario, Canada, who is responsible for the
+        TwistDish is a small, non-commercial project run by one person in Ontario, Canada, who is responsible for the
         personal information on the site. There are no ads, nothing is sold or shared for advertising, and your data
         is used only to run the site. To ask anything about your data, <ContactLine from="/privacy" />.
       </p>
@@ -123,7 +123,7 @@ export default function PrivacyPage() {
       <section>
         <h2 className="mb-1 text-lg font-medium">Children</h2>
         <p>
-          CoCooked isn&apos;t meant for children under 13, and they may not create an account. If we learn that one
+          TwistDish isn&apos;t meant for children under 13, and they may not create an account. If we learn that one
           has, we delete it.
         </p>
       </section>

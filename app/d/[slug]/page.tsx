@@ -23,7 +23,7 @@ export async function generateMetadata({ params }: PageProps<"/d/[slug]">): Prom
     title,
     description,
     alternates: { canonical: `/d/${slug}` },
-    openGraph: { title: `${title} · CoCooked`, description, url: `/d/${slug}`, images: dish.hero_photo_path ? [{ url: dish.hero_photo_path, alt: dish.name }] : undefined },
+    openGraph: { title: `${title} · TwistDish`, description, url: `/d/${slug}`, images: dish.hero_photo_path ? [{ url: dish.hero_photo_path, alt: dish.name }] : undefined },
   };
 }
 

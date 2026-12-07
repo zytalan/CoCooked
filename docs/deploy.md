@@ -1,4 +1,4 @@
-# Deploying CoCooked (Vercel + Supabase)
+# Deploying TwistDish (Vercel + Supabase)
 
 Vercel runs the app. Supabase provides Postgres (data) and Auth (sign-in).
 The embedded database used in local dev can't run on Vercel: its filesystem is
@@ -30,7 +30,7 @@ Do the Supabase part first; you'll paste its values into Vercel.
      https://myaccount.google.com/apppasswords → create an app password.
    - Authentication → Emails → SMTP Settings → Enable custom SMTP. Host
      `smtp.gmail.com`, port `587`, username and sender email = your Gmail
-     address, password = the 16-character app password, sender name `CoCooked`.
+     address, password = the 16-character app password, sender name `TwistDish`.
    - Authentication → Rate Limits: custom SMTP starts at 30 emails/hour;
      raise it (e.g. 100) if needed. Gmail allows about 500 a day.
    With your own domain later, Resend, Brevo or Postmark deliver better.

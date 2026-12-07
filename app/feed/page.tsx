@@ -38,7 +38,7 @@ export default async function FeedPage() {
               <div className="flex-1">
                 <p>
                   <Link href={`/u/${f.username}`} className="link">{f.display_name}</Link>{" "}
-                  {f.kind === "cook" ? "cooked" : f.parent_title ? "forked" : "published"}{" "}
+                  {f.kind === "cook" ? "cooked" : f.parent_title ? "twisted" : "published"}{" "}
                   <Link href={`/r/${f.recipe_id}`} className="font-medium hover:text-accent">{f.title}</Link>
                   <span className="text-muted"> · {f.dish_name} · {ago(f.at)}</span>
                 </p>

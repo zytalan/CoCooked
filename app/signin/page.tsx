@@ -6,7 +6,7 @@ import { config } from "@/lib/config";
 
 const REASONS: [RegExp, string][] = [
   [/\/cooked$/, "Sign in to log a cook."],
-  [/\/fork$/, "Sign in to fork this recipe."],
+  [/\/fork$/, "Sign in to twist this recipe."],
   [/\/edit$/, "Sign in to edit your recipe."],
 ];
 

@@ -92,7 +92,7 @@ export async function publishRecipe(db: Db, input: RecipeInput): Promise<string>
     let licence: string = config.recipeLicence.id;
     if (input.parentId) {
       const [p] = await tx.query<{ dish_id: string; licence: string }>("select dish_id, licence from recipes where id = $1", [input.parentId]);
-      if (!p || p.dish_id !== input.dishId) throw new Error("A fork must belong to the same dish as its parent.");
+      if (!p || p.dish_id !== input.dishId) throw new Error("A twist must belong to the same dish as its original.");
       licence = p.licence;
     }
     const [{ id }] = await tx.query<{ id: string }>(
