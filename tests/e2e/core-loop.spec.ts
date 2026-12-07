@@ -423,9 +423,13 @@ test("privacy page, download your data, delete your account", async ({ page }) =
   await page.goto("/");
   await page.getByRole("contentinfo").getByRole("link", { name: "Privacy" }).click();
   await expect(page.getByRole("heading", { name: "Privacy", exact: true })).toBeVisible();
+  await page.getByRole("contentinfo").getByRole("link", { name: "Terms" }).click();
+  await expect(page.getByRole("heading", { name: "Terms", exact: true })).toBeVisible();
+  await expect(page.locator("#recipes").getByRole("link", { name: "CC BY-NC-SA 4.0" })).toBeVisible();
 
   await page.context().clearCookies();
   await page.goto("/signup");
+  await expect(page.getByText("By creating an account you agree to the").filter({ visible: true })).toBeVisible();
   await page.getByLabel("Your name").fill("Leaving Lee");
   await page.getByLabel("Pick a username").fill("leaving_lee");
   await page.getByRole("button", { name: "Create account" }).click();
@@ -437,6 +441,7 @@ test("privacy page, download your data, delete your account", async ({ page }) =
   await page.getByLabel("Steps, one per line").fill("Melt chocolate and butter.\nWhisk in eggs and sugar.\nFold in flour and bake 25 minutes.");
   await page.getByRole("button", { name: "Publish my version" }).click();
   await expect(page.getByRole("heading", { name: "Lee's fudgy brownies" })).toBeVisible();
+  await expect(page.getByRole("main").getByRole("link", { name: "CC BY-NC-SA 4.0" }).first()).toBeVisible();
   const recipeUrl = page.url();
   await page.getByRole("link", { name: "I cooked it" }).click();
   await page.getByLabel("4 stars").check({ force: true });

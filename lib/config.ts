@@ -4,11 +4,15 @@
  * decision is a one-line edit rather than a hunt through the code.
  */
 export const config = {
-  /** D1: licence stamped on every published recipe. */
+  /**
+   * D1: licence stamped on every new original recipe. Alan, 2026-12-07:
+   * CC BY-NC-SA (no commercial reuse). A fork keeps its parent's licence,
+   * because ShareAlike requires adaptations to use the same one.
+   */
   recipeLicence: {
-    id: "CC-BY-SA-4.0",
-    label: "CC BY-SA 4.0",
-    url: "https://creativecommons.org/licenses/by-sa/4.0/",
+    id: "CC-BY-NC-SA-4.0",
+    label: "CC BY-NC-SA 4.0",
+    url: "https://creativecommons.org/licenses/by-nc-sa/4.0/",
   },
 
   /** D2: Bayesian ranking from cook logs only. */
@@ -74,6 +78,16 @@ export const config = {
   /** D3: fixed unit list. No conversion or scaling in Stage 1. */
   units: ["g", "kg", "ml", "l", "tsp", "tbsp", "cup", "piece", "pinch", "to taste"] as const,
 } as const;
+
+/** Licences a recipe row may carry (older recipes keep the one they were published under). */
+const LICENCES: Record<string, { label: string; url: string }> = {
+  "CC-BY-NC-SA-4.0": { label: "CC BY-NC-SA 4.0", url: "https://creativecommons.org/licenses/by-nc-sa/4.0/" },
+  "CC-BY-SA-4.0": { label: "CC BY-SA 4.0", url: "https://creativecommons.org/licenses/by-sa/4.0/" },
+};
+
+export function licenceInfo(id: string | null | undefined) {
+  return (id && LICENCES[id]) || { label: id || config.recipeLicence.label, url: config.recipeLicence.url };
+}
 
 export type CookLogTag = (typeof config.cookLogTags)[number];
 export type Unit = (typeof config.units)[number];

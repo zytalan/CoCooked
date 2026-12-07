@@ -45,7 +45,8 @@ export default function PrivacyPage() {
           Your profile, published recipes, cook logs, photos, comments and follows are public: anyone can read them,
           signed in or not. Published recipes are shared under{" "}
           <a href={config.recipeLicence.url} className="link" rel="license">{config.recipeLicence.label}</a>, so others
-          may copy and adapt them with credit. Reports and feedback are seen only by the site admin.
+          may copy and adapt them, with credit and not for commercial use (see the{" "}
+          <Link href="/terms#recipes" className="link">terms</Link>). Reports and feedback are seen only by the site admin.
         </p>
       </section>
 
