@@ -15,3 +15,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
 
 <!-- END:nextjs-agent-upgrade -->
+
+## Design work
+
+Read `DESIGN.md` before any UI change. Its brand contract (colours, type, tree grammar, motion) overrides defaults; take colours and fonts from the tokens in `app/globals.css`, never as hex in components or SVG output. Design changes go through a work order in `design/work-orders/` and end with the RETURN block in `design/README.md`. Update the design board in `DESIGN.md` when a work order changes status.
