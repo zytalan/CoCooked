@@ -835,19 +835,20 @@ export const CLEAN = {
 };
 
 /** A tapered band along a cubic; `shift` moves it toward the lit (upper-left) side, as a share of its width. */
-function taper(c: [P, P, P, P], w0: number, w1: number, o: { flare?: number; shift?: number; steps?: number } = {}): string {
+function taper(c: [P, P, P, P], w0: number, w1: number, o: { flare?: number; shift?: number; band?: number; from?: number; steps?: number } = {}): string {
   const steps = o.steps ?? 20;
   const l: P[] = [];
   const r: P[] = [];
+  const t0 = o.from ?? 0;
   for (let i = 0; i <= steps; i++) {
-    const t = i / steps;
+    const t = t0 + (i / steps) * (1 - t0);
     const p = cubic(...c, t);
     const d = tangent(...c, t);
     const full = w0 + (w1 - w0) * t + (o.flare && t < 0.2 ? o.flare * Math.pow(1 - t / 0.2, 2) : 0);
     let nx = -d.y;
     let ny = d.x;
     if (nx * -0.6 + ny * -0.8 < 0) (nx = -nx), (ny = -ny); // normal toward the light
-    const w = o.shift ? full * 0.32 : full;
+    const w = o.band ? full * o.band * (t0 > 0 ? Math.min(1, (t - t0) / 0.12) : 1) : full;
     const cx = p.x + nx * full * (o.shift ?? 0);
     const cy = p.y + ny * full * (o.shift ?? 0);
     l.push({ x: cx + (nx * w) / 2, y: cy + (ny * w) / 2 });
@@ -855,7 +856,7 @@ function taper(c: [P, P, P, P], w0: number, w1: number, o: { flare?: number; shi
   }
   const td = tangent(...c, 1);
   const e = c[3];
-  const w1e = o.shift ? w1 * 0.32 : w1;
+  const w1e = o.band ? w1 * o.band : w1;
   const cap = { x: e.x + td.x * w1e * 0.7, y: e.y + td.y * w1e * 0.7 };
   return "M" + l.map((p) => `${n1(p.x)} ${n1(p.y)}`).join("L") + `Q${n1(cap.x)} ${n1(cap.y)} ` + r.reverse().map((p) => `${n1(p.x)} ${n1(p.y)}`).join("L") + "Z";
 }
@@ -876,12 +877,12 @@ export function cleanStageSvg(t: { x: number; y: number; angle: number; stage: S
     return flatLeaf(x, y, a - 0.9, 13, CLEAN.leafDeep) + flatLeaf(x, y, a + 0.9, 11, CLEAN.leaf) + `<circle class="td-node" cx="${n1(x)}" cy="${n1(y + 3)}" r="8" fill="${CLEAN.accent}"/>` + flatLeaf(x + 1, y - 4, -Math.PI / 2 + 0.6, 7, CLEAN.leafDeep);
   if (t.stage === "blossom") {
     const f = Math.min(0.999, t.cooks / rankAt);
-    const r = 6;
+    const r = 8;
     const e = -Math.PI / 2 + f * Math.PI * 2;
     return (
       flatLeaf(x, y, a - 0.95, 16, CLEAN.leaf) + flatLeaf(x, y, a + 0.9, 14, CLEAN.leafDeep) + flatLeaf(x, y, a, 17, CLEAN.leaf) +
-      `<g class="td-node"><circle cx="${n1(x)}" cy="${n1(y)}" r="${r}" fill="${CLEAN.paper}" stroke="${CLEAN.track}" stroke-width="2"/>` +
-      `<path d="M${n1(x)} ${n1(y - r)}A${r} ${r} 0 ${f > 0.5 ? 1 : 0} 1 ${n1(x + Math.cos(e) * r)} ${n1(y + Math.sin(e) * r)}" fill="none" stroke="${CLEAN.accent}" stroke-width="2.4" stroke-linecap="round"/></g>`
+      `<g class="td-node"><circle cx="${n1(x)}" cy="${n1(y)}" r="${r}" fill="${CLEAN.paper}" stroke="#E6DAC6" stroke-width="2.5"/>` +
+      `<path d="M${n1(x)} ${n1(y - r)}A${r} ${r} 0 ${f > 0.5 ? 1 : 0} 1 ${n1(x + Math.cos(e) * r)} ${n1(y + Math.sin(e) * r)}" fill="none" stroke="${CLEAN.accent}" stroke-width="2.8" stroke-linecap="round"/></g>`
     );
   }
   // new: two small leaves and a closed pale bud
@@ -901,32 +902,42 @@ function cleanArt(d: TreeDrawing, o: { id: string; path?: Set<string>; stages?: 
   const px = (w: number) => tipPx + ((w - minW) / Math.max(1, maxW - minW)) * (trunkPx - tipPx);
   const dim = (on: boolean) => (lit && !on ? ` class="td-dim"` : "");
 
-  // canopy: overlapping pale circles at every tip, fork and mid-limb, so the crown reads as one soft shape
-  const canopyR = n === 1 ? 24 : 36;
-  const blobs: string[] = [];
-  d.tips.forEach((t) => blobs.push(`<circle cx="${n1(t.x)}" cy="${n1(t.y + 4)}" r="${canopyR + 4}"/>`));
-  d.limbs.slice(1).forEach((l) => {
-    const m = cubic(...l.c, 0.55);
-    blobs.push(`<circle cx="${n1(m.x)}" cy="${n1(m.y)}" r="${canopyR}"/>`);
-  });
-  const canopy = n === 1 ? "" : `<g fill="${u ? "#DCE8CD" : CLEAN.canopy}"${dim(false)}>${blobs.join("")}</g>`;
+  // canopy: one smooth shape, the convex hull of the tips grown by a radius (a round-joined stroke),
+  // so it never scallops into bubbles or floats outside the branches
+  const canopyR = u ? 30 : 34;
+  const hull = convexHull(d.tips.map((t) => ({ x: t.x, y: t.y + 4 })));
+  const hullD = hull.length ? "M" + hull.map((p) => `${n1(p.x)} ${n1(p.y)}`).join("L") + "Z" : "";
+  const canopy =
+    n === 1 || !hullD
+      ? ""
+      : `<path${dim(false)} d="${hullD}" fill="${u ? "#DCE8CD" : CLEAN.canopy}" stroke="${u ? "#DCE8CD" : CLEAN.canopy}" stroke-width="${canopyR * 2}" stroke-linejoin="round"/>`;
 
   const g = d.ground;
   const shadow = `<ellipse cx="${n1(g.rootX)}" cy="${n1(g.y + 3)}" rx="${n1(Math.max(40, trunkPx * 4.5))}" ry="${n1(Math.max(4, trunkPx * 0.4))}" fill="${CLEAN.shadow}"/>`;
 
-  const bark = d.limbs
+  // all bark fills first, then the lit bands, then any highlighted lineage as a centre stroke
+  const fills = d.limbs
     .map((l, i) => {
       const on = lit && l.to != null && o.path!.has(l.to);
       const w0 = px(l.width);
       const w1 = px(l.endWidth);
-      const flare = i === 0 ? w0 * 0.9 : w1 * 0.35;
-      return (
-        `<g${dim(on)}><path d="${taper(l.c, w0, w1, { flare })}" fill="${on ? CLEAN.accent : CLEAN.bark}"/>` +
-        (w0 > 5 && !on ? `<path d="${taper(l.c, w0, w1, { shift: 0.22 })}" fill="${CLEAN.barkLit}"/>` : "") +
-        `</g>`
-      );
+      return `<path${dim(on)} d="${taper(l.c, w0, w1, { flare: i === 0 ? w0 * 0.9 : w1 * 0.35 })}" fill="${CLEAN.bark}"/>`;
     })
     .join("");
+  const bands = d.limbs
+    .map((l, i) => {
+      const on = lit && l.to != null && o.path!.has(l.to);
+      const w0 = px(l.width);
+      return w0 > 6 ? `<path${dim(on)} d="${taper(l.c, w0, px(l.endWidth), { shift: 0.16, band: 0.27, from: i === 0 ? 0.22 : 0.08 })}" fill="${CLEAN.barkLit}"/>` : "";
+    })
+    .join("");
+  const veins = lit
+    ? d.limbs
+        .filter((l) => l.to != null && o.path!.has(l.to))
+        .map((l) => `<path d="${l.spine}" fill="none" stroke="${CLEAN.accent}" stroke-width="${n1(Math.max(1.6, ((px(l.width) + px(l.endWidth)) / 2) * 0.38))}" stroke-linecap="round"/>`)
+        .join("")
+    : "";
+  const bark = fills + bands + veins;
 
   if (u)
     return (
@@ -938,9 +949,67 @@ function cleanArt(d: TreeDrawing, o: { id: string; path?: Set<string>; stages?: 
   return canopy + shadow + bark + stages;
 }
 
+
+/**
+ * Thin branch style (Alan, 2026-12-16 14:18: "conceptual… simple, more linear, thinner… people immediately know these
+ * are the branches… only a tree if it's necessary"): smooth hairline branches that thicken slightly toward the origin,
+ * a small leaf at each tip as the only botanical cue, and ring nodes. No trunk mass, canopy or shadow.
+ */
+function lineArt(d: TreeDrawing, o: { path?: Set<string>; rankAt?: number; unit?: number }): string {
+  const u = o.unit ?? 0;
+  const lit = !!o.path && o.path.size > 0;
+  const ws = d.limbs.flatMap((l) => [l.width, l.endWidth]);
+  const minW = Math.min(...ws);
+  const maxW = Math.max(...ws);
+  const thin = Math.max(1.5, u * 1.1);
+  const thick = Math.max(2.2, u * 1.6);
+  const px = (w: number) => thin + ((w - minW) / Math.max(1, maxW - minW)) * (thick - thin);
+  const dim = (on: boolean) => (lit && !on ? ` class="td-dim"` : "");
+  const lines = d.limbs
+    .map((l) => {
+      const on = lit && l.to != null && o.path!.has(l.to);
+      const w = (px(l.width) + px(l.endWidth)) / 2;
+      return `<path${dim(on)} d="${l.spine}" fill="none" stroke="${on ? CLEAN.accent : LINE.branch}" stroke-width="${n1(on ? Math.max(w, 2.4) : w)}" stroke-linecap="round"/>`;
+    })
+    .join("");
+  const g = d.ground;
+  const seed = `<circle cx="${n1(g.rootX)}" cy="${n1(g.y + 6)}" r="${n1(u ? u * 2.2 : 3.5)}" fill="${LINE.branch}"/>`;
+  // minis show at most 12 dots, ranked first, so a big tree doesn't turn into a cluster
+  const shown = u ? new Set([...d.tips].sort((a, b) => (b.stage === "fruit" ? 1 : 0) - (a.stage === "fruit" ? 1 : 0) || b.cooks - a.cooks || a.depth - b.depth).slice(0, 12).map((t) => t.id)) : null;
+  const nodes = d.tips
+    .filter((t) => !shown || shown.has(t.id))
+    .map((t) => {
+      const on = o.path?.has(t.id) ?? false;
+      if (u) return `<circle cx="${n1(t.x)}" cy="${n1(t.y)}" r="${n1(u * 2.4)}" fill="${t.stage === "fruit" ? CLEAN.accent : CLEAN.paper}" stroke="${t.stage === "fruit" ? CLEAN.accent : t.cooks > 0 ? CLEAN.accent : LINE.branch}" stroke-width="${n1(u * 1.1)}"/>`;
+      return `<g${dim(on)}>${lineNodeSvg(t, o.rankAt ?? 3)}</g>`;
+    })
+    .join("");
+  return lines + seed + nodes;
+}
+
+export const LINE = { branch: "#BDAC98", track: "#E6DAC6" };
+
+/** A version's node in the thin style: hollow ring when new, progress ring toward the cooks it needs, solid dot once ranked. */
+export function lineNodeSvg(t: { x: number; y: number; stage: Stage; cooks: number }, rankAt = 3, size = 1): string {
+  const { x, y } = t;
+  if (t.stage === "fruit") return `<circle class="td-node" cx="${n1(x)}" cy="${n1(y)}" r="${n1(5.5 * size)}" fill="${CLEAN.accent}"/>`;
+  if (t.stage === "blossom") {
+    const r = 5.5 * size;
+    const f = Math.min(0.999, t.cooks / rankAt);
+    const e = -Math.PI / 2 + f * Math.PI * 2;
+    return (
+      `<g class="td-node"><circle cx="${n1(x)}" cy="${n1(y)}" r="${r}" fill="${CLEAN.paper}" stroke="${LINE.track}" stroke-width="2.2"/>` +
+      `<path d="M${n1(x)} ${n1(y - r)}A${r} ${r} 0 ${f > 0.5 ? 1 : 0} 1 ${n1(x + Math.cos(e) * r)} ${n1(y + Math.sin(e) * r)}" fill="none" stroke="${CLEAN.accent}" stroke-width="2.4" stroke-linecap="round"/></g>`
+    );
+  }
+  return `<circle class="td-node" cx="${n1(x)}" cy="${n1(y)}" r="${n1(5 * size)}" fill="${CLEAN.paper}" stroke="#A3937F" stroke-width="1.6"/>`;
+}
+
 export type CleanTreeOptions = TreeSvgOptions & {
   /** Show this version's lineage in the accent colour and fade the rest (what hover does in the app). */
   highlightId?: string | null;
+  /** "line" (default): thin conceptual branches. "flat": the fuller flat-tree illustration. */
+  style?: "line" | "flat";
 };
 
 type CleanLabel = { tip: Tip; lines: string[]; meta: string | null; x: number; y: number; w: number; h: number; anchor: "start" | "end" };
@@ -952,7 +1021,17 @@ function cleanLabels(d: TreeDrawing, compact: boolean, rankAt: number): CleanLab
     ? [...tips].sort((a, b) => (b.stage === "fruit" ? 1 : 0) - (a.stage === "fruit" ? 1 : 0) || b.cooks - a.cooks || b.size - a.size).slice(0, 5)
     : tips;
   const out: CleanLabel[] = [];
+  // the wood, sampled along every limb, so names never sit on a branch
+  const wood: { x: number; y: number; r: number }[] = [];
+  d.limbs.forEach((l, i) => {
+    for (let k = 0; k <= 12; k++) {
+      const p = cubic(...l.c, k / 12);
+      wood.push({ x: p.x, y: p.y, r: i === 0 ? 12 : 5 });
+    }
+  });
+  const onWood = (x: number, y: number, w: number, h: number) => wood.some((p) => p.x + p.r > x && p.x - p.r < x + w && p.y + p.r > y && p.y - p.r < y + h);
   const clash = (x: number, y: number, w: number, h: number, self: Tip) =>
+    onWood(x, y, w, h) ||
     out.some((p) => p.x - 4 < x + w && x < p.x + p.w + 4 && p.y < y + h && y < p.y + p.h) ||
     tips.some((q) => q !== self && q.x + 18 > x && q.x - 18 < x + w && q.y + 16 > y && q.y - 18 < y + h);
   for (const t of [...chosen].sort((a, b) => a.y - b.y)) {
@@ -963,15 +1042,20 @@ function cleanLabels(d: TreeDrawing, compact: boolean, rankAt: number): CleanLab
     let best: CleanLabel | null = null;
     for (const side of t.side === "left" ? [-1, 1] : [1, -1]) {
       const x = side > 0 ? t.x + 24 : t.x - 24 - w;
-      let y = t.y - 13;
-      let i = 0;
-      while (i < 8 && clash(x, y, w, h, t)) (y += 8), i++;
-      if (i < 8) {
-        best = { tip: t, lines, meta, x, y, w, h, anchor: side > 0 ? "start" : "end" };
-        break;
+      for (const dy of [0, -8, 8, -16, 16, 24, -24, 32, 40]) {
+        const y = t.y - 13 + dy;
+        if (!clash(x, y, w, h, t)) {
+          best = { tip: t, lines, meta, x, y, w, h, anchor: side > 0 ? "start" : "end" };
+          break;
+        }
       }
+      if (best) break;
     }
-    if (best) out.push(best);
+    if (!best) {
+      const sd = t.side === "left" ? -1 : 1;
+      best = { tip: t, lines, meta, x: sd > 0 ? t.x + 24 : t.x - 24 - w, y: t.y - 13, w, h, anchor: sd > 0 ? "start" : "end" };
+    }
+    out.push(best);
   }
   return out;
 }
@@ -1023,7 +1107,7 @@ export function cleanTreeSvg(d: TreeDrawing, o: CleanTreeOptions): string {
         `<text x="${n1(gh.x + (gh.x < gh.fromX ? -16 : 16))}" y="${n1(gh.y + 5)}" text-anchor="${gh.x < gh.fromX ? "end" : "start"}" class="td-twist">Twist this</text></a>`
       : "";
 
-  const canopyR = n === 1 ? 24 : 40;
+  const canopyR = o.style === "flat" ? (n === 1 ? 24 : 40) : 22;
   const xs = [...d.tips.map((t) => t.x - canopyR), ...d.tips.map((t) => t.x + canopyR), g.rootX - 80, g.rootX + 80];
   const minX = Math.min(...xs, ...labels.map((l) => l.x - 16), gh ? gh.x - 100 : Infinity);
   const maxX = Math.max(...xs, ...labels.map((l) => l.x + l.w + 16), gh ? gh.x + 100 : -Infinity);
@@ -1039,6 +1123,7 @@ export function cleanTreeSvg(d: TreeDrawing, o: CleanTreeOptions): string {
 
   const sans = `var(--font-source-sans, "Source Sans 3"), -apple-system, system-ui, sans-serif`;
   const css =
+    `.td-name,.td-meta{paint-order:stroke;stroke:${CLEAN.paper};stroke-width:4px;stroke-linejoin:round}` +
     `.td-name{font-family:${sans};font-size:15px;font-weight:600;fill:${CLEAN.ink}}` +
     `.td-meta{font-family:${sans};font-size:13px;fill:${CLEAN.muted}}` +
     `.td-origin{font-family:${sans};font-size:11px;font-weight:600;letter-spacing:.08em;fill:${CLEAN.muted}}` +
@@ -1054,7 +1139,7 @@ export function cleanTreeSvg(d: TreeDrawing, o: CleanTreeOptions): string {
     `<svg xmlns="http://www.w3.org/2000/svg" id="${id}" role="group" aria-labelledby="${id}-t ${id}-d" viewBox="${n1(minX)} ${n1(minY)} ${n1(W)} ${n1(H)}" width="${n1(width)}" height="${n1((width * H) / W)}">` +
     `<title id="${id}-t">Family tree of ${escapeXml(o.dish)}</title><desc id="${id}-d">${escapeXml(summary)}</desc>` +
     `<style>${css}</style>` +
-    `<g aria-hidden="true">${cleanArt(d, { id, path, rankAt })}</g>` +
+    `<g aria-hidden="true">${o.style === "flat" ? cleanArt(d, { id, path, rankAt }) : lineArt(d, { path, rankAt })}</g>` +
     origin +
     nodes +
     ghost +
@@ -1063,7 +1148,7 @@ export function cleanTreeSvg(d: TreeDrawing, o: CleanTreeOptions): string {
 }
 
 /** A small, label-free tree for cards and lists (about 48px): same flat drawing, no text or links. */
-export function miniTreeSvg(d: TreeDrawing, size = 48): string {
+export function miniTreeSvg(d: TreeDrawing, size = 48, style: "line" | "flat" = "line"): string {
   const n = d.tips.length;
   const r = n === 1 ? 24 : 40;
   const xs = [...d.tips.map((t) => t.x), d.ground.rootX];
@@ -1074,5 +1159,109 @@ export function miniTreeSvg(d: TreeDrawing, size = 48): string {
   const side = Math.max(x1 - x0, y1 - y0);
   const ox = x0 - (side - (x1 - x0)) / 2;
   const oy = y1 - side;
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${n1(ox)} ${n1(oy)} ${n1(side)} ${n1(side)}" width="${size}" height="${size}" aria-hidden="true">${cleanArt(d, { id: "mini", unit: side / size })}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${n1(ox)} ${n1(oy)} ${n1(side)} ${n1(side)}" width="${size}" height="${size}" aria-hidden="true">${style === "flat" ? cleanArt(d, { id: "mini", unit: side / size }) : lineArt(d, { unit: side / size })}</svg>`;
 }
+
+/** Convex hull (monotone chain). */
+function convexHull(pts: P[]): P[] {
+  const p = [...pts].sort((a, b) => a.x - b.x || a.y - b.y);
+  if (p.length < 3) return p;
+  const cross = (o: P, a: P, b: P) => (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
+  const lo: P[] = [];
+  for (const q of p) {
+    while (lo.length >= 2 && cross(lo[lo.length - 2], lo[lo.length - 1], q) <= 0) lo.pop();
+    lo.push(q);
+  }
+  const up: P[] = [];
+  for (const q of [...p].reverse()) {
+    while (up.length >= 2 && cross(up[up.length - 2], up[up.length - 1], q) <= 0) up.pop();
+    up.push(q);
+  }
+  return lo.slice(0, -1).concat(up.slice(0, -1));
+}
+
+// ---------------------------------------------------------------- branch list (default view on dish pages and phones)
+
+export type BranchListOptions = {
+  hrefFor: (versionId: string) => string;
+  twistHref?: (versionId: string) => string;
+  rankAt?: number;
+  /** Extra line under the title, e.g. "by Alan · what changed". */
+  noteFor?: (versionId: string) => string | undefined;
+};
+
+/**
+ * Every version as a full-width row on one thin stem: twists are indented and their line curves off the parent.
+ * Order: lineage first (parent before its twists), then rating and cooks among siblings. Rows are plain links,
+ * so it's the accessible view as well as the quick way in.
+ */
+export function branchListHtml(versions: TreeVersion[], o: BranchListOptions): string {
+  const rankAt = o.rankAt ?? 3;
+  type R = TreeVersion & { kids: R[] };
+  const byId = new Map<string, R>(versions.map((v) => [v.id, { ...v, kids: [] }]));
+  const roots: R[] = [];
+  for (const v of byId.values()) (v.parentId && byId.get(v.parentId) ? byId.get(v.parentId)!.kids : roots).push(v);
+  const rank = (v: R) => (v.ranked || v.cooks >= rankAt ? 1000 + (v.score ?? 0) * 10 : 0) + v.cooks;
+  const sort = (a: R[]) => a.sort((x, y) => rank(y) - rank(x) || x.title.localeCompare(y.title));
+  const rows: { v: R; depth: number; open: boolean[]; last: boolean }[] = [];
+  const walk = (v: R, depth: number, open: boolean[], last: boolean) => {
+    rows.push({ v, depth, open, last });
+    sort(v.kids).forEach((k, i) => walk(k, depth + 1, [...open, i < v.kids.length - 1], i === v.kids.length - 1));
+  };
+  sort(roots).forEach((r, i) => walk(r, 0, [], i === roots.length - 1));
+
+  const COL = 22;
+  const MAXD = 6; // deeper twists keep indenting no further, so long chains stay readable on a phone
+  const X = (d: number) => 12 + Math.min(d, MAXD) * COL;
+  const H = 64;
+  const mid = 26;
+  const stroke = `stroke="${LINE.branch}" stroke-width="1.5" fill="none" stroke-linecap="round"`;
+
+  const html = rows
+    .map(({ v, depth, open }) => {
+      const t = { x: X(depth), y: mid, stage: (v.ranked || v.cooks >= rankAt ? "fruit" : v.cooks > 0 ? "blossom" : "bud") as Stage, cooks: v.cooks };
+      const w = X(depth) + 14;
+      let g = "";
+      // ancestors' lines that carry on past this row
+      open.forEach((more, j) => {
+        if (more && j < depth - 1) g += `<path d="M${X(j)} 0V${H}" ${stroke}/>`;
+      });
+      if (depth > 0) {
+        const px = X(depth - 1);
+        const r = Math.min(14, X(depth) - px - 6);
+        g += `<path d="M${px} 0V${mid - r}Q${px} ${mid} ${px + r} ${mid}H${X(depth) - 6}" ${stroke}/>`;
+        if (open[depth - 1]) g += `<path d="M${px} ${mid - r}V${H}" ${stroke}/>`;
+      }
+      if (v.kids.length) g += `<path d="M${X(depth)} ${mid + 6}V${H}" ${stroke}/>`;
+      g += lineNodeSvg(t, rankAt);
+      const meta = stageLabel({ stage: t.stage, cooks: v.cooks, score: v.score }, rankAt);
+      const note = o.noteFor?.(v.id);
+      return (
+        `<li class="tdl-row">` +
+        `<svg class="tdl-gutter" width="${w}" height="${H}" viewBox="0 0 ${w} ${H}" aria-hidden="true">${g}</svg>` +
+        `<a class="tdl-main" href="${escapeXml(o.hrefFor(v.id))}"><span class="tdl-title">${escapeXml(v.title)}</span>` +
+        `<span class="tdl-meta">${escapeXml(meta)}${note ? ` · ${escapeXml(note)}` : ""}</span></a>` +
+        (o.twistHref ? `<a class="tdl-twist" href="${escapeXml(o.twistHref(v.id))}" aria-label="Twist ${escapeXml(v.title)}">${TWIST_ICON}Twist</a>` : "") +
+        `</li>`
+      );
+    })
+    .join("");
+  return `<ul class="tdl" role="list">${html}</ul>`;
+}
+
+/** The twist icon: one line splitting in two. */
+export const TWIST_ICON =
+  `<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M8 15V9"/><path d="M8 9C8 6 6.5 4.5 4 3"/><path d="M8 9C8 6 9.5 4.5 12 3"/><circle cx="12.3" cy="2.8" r="1.7" fill="currentColor" stroke="none"/></svg>`;
+
+/** Styles for branchListHtml (the app will move these into its stylesheet). */
+export const BRANCH_LIST_CSS =
+  `.tdl{list-style:none;margin:0;padding:0}` +
+  `.tdl-row{display:flex;align-items:stretch;min-height:64px;border-radius:12px}` +
+  `.tdl-row:hover{background:#F3EADA}` +
+  `.tdl-gutter{flex:none;display:block}` +
+  `.tdl-main{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;padding:8px 8px 10px 4px;color:#2B211B;text-decoration:none}` +
+  `.tdl-main:focus-visible,.tdl-twist:focus-visible{outline:2px solid #B4532A;outline-offset:2px;border-radius:8px}` +
+  `.tdl-title{font-weight:600;font-size:16px;line-height:1.3}` +
+  `.tdl-meta{font-size:13px;color:#6B5D52;margin-top:2px}` +
+  `.tdl-twist{flex:none;align-self:center;display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 14px;border-radius:999px;color:#8F3E1D;font-weight:600;font-size:14px;text-decoration:none}` +
+  `.tdl-twist:hover{background:#FBEFC8}`;

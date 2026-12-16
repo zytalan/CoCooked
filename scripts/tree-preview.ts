@@ -64,3 +64,21 @@ const minis = [vs1(), tiramisu, growing, fake(12, 5, (i) => [0, 1, 4][i % 3]), f
 writeFileSync(`${out}/minis.html`, `<!doctype html><body style="margin:0;background:#FBF6EC"><div style="padding:16px;display:inline-block">${minis}</div></body>`);
 function vs1(): TreeVersion[] { return [{ id: "x", parentId: null, title: "x", cooks: 0 }]; }
 console.log("ok");
+
+// branch list (default view on dish pages and phones)
+import { branchListHtml, BRANCH_LIST_CSS } from "../lib/tree/family-tree";
+function list(vs: TreeVersion[], name: string, width: number) {
+  const body = branchListHtml(vs, { hrefFor: (id) => `/r/${id}`, twistHref: (id) => `/r/${id}/fork`, noteFor: () => (width > 500 ? "by Alan" : undefined) });
+  writeFileSync(
+    `${out}/${name}.html`,
+    `<!doctype html><meta charset="utf-8">${FONTS}<style>${BRANCH_LIST_CSS}body{margin:0;background:#FBF6EC;font-family:"Source Sans 3",system-ui,sans-serif}</style>` +
+      `<div id="shot" style="width:${width}px;box-sizing:border-box;padding:16px">${body}</div>`,
+  );
+}
+const one: TreeVersion[] = [{ id: "b", parentId: null, title: "Home bibimbap", cooks: 0 }];
+for (const [w, tag] of [[720, "desk"], [390, "phone"]] as const) {
+  list(one, `list1-${tag}`, w);
+  list(growing, `list5-${tag}`, w);
+  list(fake(25, 7, (i) => [0, 0, 1, 4, 0, 2][i % 6]), `list25-${tag}`, w);
+}
+console.log("lists ok");
