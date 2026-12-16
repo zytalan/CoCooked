@@ -53,6 +53,8 @@ export type Limb = {
   c: [P, P, P, P];
   /** The version this limb leads to (for highlighting a lineage). */
   to?: string;
+  /** A fork's short leader carrying its own version's tip. */
+  spur?: boolean;
 };
 
 export type TreeDrawing = {
@@ -395,6 +397,7 @@ export function layoutFamilyTree(versions: TreeVersion[], options: TreeOptions =
         }),
       );
       limbs[limbs.length - 1].to = n.id;
+      limbs[limbs.length - 1].spur = true;
       tipPos = end;
     } else if (n.parentId || crown) {
       const p = from(n);
@@ -973,7 +976,6 @@ function lineArt(d: TreeDrawing, o: { path?: Set<string>; rankAt?: number; unit?
     })
     .join("");
   const g = d.ground;
-  const seed = `<circle cx="${n1(g.rootX)}" cy="${n1(g.y + 6)}" r="${n1(u ? u * 2.2 : 3.5)}" fill="${LINE.branch}"/>`;
   // minis show at most 12 dots, ranked first, so a big tree doesn't turn into a cluster
   const shown = u ? new Set([...d.tips].sort((a, b) => (b.stage === "fruit" ? 1 : 0) - (a.stage === "fruit" ? 1 : 0) || b.cooks - a.cooks || a.depth - b.depth).slice(0, 12).map((t) => t.id)) : null;
   const nodes = d.tips
@@ -984,7 +986,7 @@ function lineArt(d: TreeDrawing, o: { path?: Set<string>; rankAt?: number; unit?
       return `<g${dim(on)}>${lineNodeSvg(t, o.rankAt ?? 3)}</g>`;
     })
     .join("");
-  return lines + seed + nodes;
+  return lines + nodes;
 }
 
 export const LINE = { branch: "#BDAC98", track: "#E6DAC6" };
@@ -998,7 +1000,7 @@ export function lineNodeSvg(t: { x: number; y: number; stage: Stage; cooks: numb
     const f = Math.min(0.999, t.cooks / rankAt);
     const e = -Math.PI / 2 + f * Math.PI * 2;
     return (
-      `<g class="td-node"><circle cx="${n1(x)}" cy="${n1(y)}" r="${r}" fill="${CLEAN.paper}" stroke="${LINE.track}" stroke-width="2.2"/>` +
+      `<g class="td-node"><circle cx="${n1(x)}" cy="${n1(y)}" r="${r}" fill="${CLEAN.paper}" stroke="#D8CBB8" stroke-width="2.2"/>` +
       `<path d="M${n1(x)} ${n1(y - r)}A${r} ${r} 0 ${f > 0.5 ? 1 : 0} 1 ${n1(x + Math.cos(e) * r)} ${n1(y + Math.sin(e) * r)}" fill="none" stroke="${CLEAN.accent}" stroke-width="2.4" stroke-linecap="round"/></g>`
     );
   }
@@ -1061,7 +1063,8 @@ function cleanLabels(d: TreeDrawing, compact: boolean, rankAt: number): CleanLab
 }
 
 /** The tree in the clean flat style: one accessible SVG with a link per version, quiet labels and the ghost "Twist this". */
-export function cleanTreeSvg(d: TreeDrawing, o: CleanTreeOptions): string {
+export function cleanTreeSvg(d0: TreeDrawing, o: CleanTreeOptions): string {
+  const d = o.style === "flat" ? d0 : asBranchMap(d0);
   const id = o.id ?? "td";
   const rankAt = o.rankAt ?? 3;
   const n = d.tips.length;
@@ -1071,7 +1074,8 @@ export function cleanTreeSvg(d: TreeDrawing, o: CleanTreeOptions): string {
   const lit = path.size > 0;
 
   const g = d.ground;
-  const origin = o.soilLabel ? `<text x="${n1(g.rootX)}" y="${n1(g.y + 30)}" text-anchor="middle" class="td-origin">${escapeXml(o.soilLabel.toUpperCase())}</text>` : "";
+  const lineStyle = o.style !== "flat";
+  const origin = o.soilLabel && !(lineStyle && n > 1) ? `<text x="${n1(g.rootX)}" y="${n1(g.y + (o.style === "flat" ? 30 : 26))}" text-anchor="middle" class="td-origin">${escapeXml(o.soilLabel.toUpperCase())}</text>` : "";
 
   const labels = cleanLabels(d, !!o.compact, rankAt);
   const labelOf = new Map(labels.map((l) => [l.tip.id, l]));
@@ -1081,8 +1085,10 @@ export function cleanTreeSvg(d: TreeDrawing, o: CleanTreeOptions): string {
       const dim = lit && !path.has(t.id) ? " td-dim" : "";
       const label = `${t.title}: ${stageLabel(t, rankAt)}`;
       const tx = lab ? (lab.anchor === "start" ? lab.x : lab.x + lab.w) : 0;
+      const rootLine = lineStyle && t.parentId === null && o.soilLabel && n > 1;
       const text = lab
-        ? lab.lines.map((l, i) => `<text x="${n1(tx)}" y="${n1(lab.y + 14 + i * 18)}" text-anchor="${lab.anchor}" class="td-name">${escapeXml(l)}</text>`).join("") +
+        ? (rootLine ? `<text x="${n1(tx)}" y="${n1(lab.y - 4)}" text-anchor="${lab.anchor}" class="td-origin">${escapeXml(o.soilLabel!.toUpperCase())}</text>` : "") +
+          lab.lines.map((l, i) => `<text x="${n1(tx)}" y="${n1(lab.y + 14 + i * 18)}" text-anchor="${lab.anchor}" class="td-name">${escapeXml(l)}</text>`).join("") +
           (lab.meta ? `<text x="${n1(tx)}" y="${n1(lab.y + 14 + lab.lines.length * 18)}" text-anchor="${lab.anchor}" class="td-meta">${escapeXml(lab.meta)}</text>` : "")
         : "";
       const anc: string[] = [];
@@ -1148,7 +1154,8 @@ export function cleanTreeSvg(d: TreeDrawing, o: CleanTreeOptions): string {
 }
 
 /** A small, label-free tree for cards and lists (about 48px): same flat drawing, no text or links. */
-export function miniTreeSvg(d: TreeDrawing, size = 48, style: "line" | "flat" = "line"): string {
+export function miniTreeSvg(d0: TreeDrawing, size = 48, style: "line" | "flat" = "line"): string {
+  const d = style === "flat" ? d0 : asBranchMap(d0, true);
   const n = d.tips.length;
   const r = n === 1 ? 24 : 40;
   const xs = [...d.tips.map((t) => t.x), d.ground.rootX];
@@ -1221,27 +1228,30 @@ export function branchListHtml(versions: TreeVersion[], o: BranchListOptions): s
     .map(({ v, depth, open }) => {
       const t = { x: X(depth), y: mid, stage: (v.ranked || v.cooks >= rankAt ? "fruit" : v.cooks > 0 ? "blossom" : "bud") as Stage, cooks: v.cooks };
       const w = X(depth) + 14;
-      let g = "";
-      // ancestors' lines that carry on past this row
+      // straight runs are CSS lines (top:0; bottom:0) so they stretch when a title wraps; the curve and dot are a fixed SVG
+      let lines = "";
       open.forEach((more, j) => {
-        if (more && j < depth - 1) g += `<path d="M${X(j)} 0V${H}" ${stroke}/>`;
+        if (more && j < depth - 1) lines += `<span class="tdl-v" style="left:${X(j)}px"></span>`;
       });
+      if (depth > 0 && open[depth - 1]) lines += `<span class="tdl-v" style="left:${X(depth - 1)}px"></span>`;
+      if (v.kids.length) lines += `<span class="tdl-v tdl-own" style="left:${X(depth)}px;top:${mid + 6}px"></span>`;
+      let g = "";
       if (depth > 0) {
         const px = X(depth - 1);
         const r = Math.min(14, X(depth) - px - 6);
-        g += `<path d="M${px} 0V${mid - r}Q${px} ${mid} ${px + r} ${mid}H${X(depth) - 6}" ${stroke}/>`;
-        if (open[depth - 1]) g += `<path d="M${px} ${mid - r}V${H}" ${stroke}/>`;
+        g += `<path class="tdl-curve" d="M${px} 0V${mid - r}Q${px} ${mid} ${px + r} ${mid}H${X(depth) - 6}" ${stroke}/>`;
       }
-      if (v.kids.length) g += `<path d="M${X(depth)} ${mid + 6}V${H}" ${stroke}/>`;
       g += lineNodeSvg(t, rankAt);
       const meta = stageLabel({ stage: t.stage, cooks: v.cooks, score: v.score }, rankAt);
       const note = o.noteFor?.(v.id);
       return (
         `<li class="tdl-row">` +
-        `<svg class="tdl-gutter" width="${w}" height="${H}" viewBox="0 0 ${w} ${H}" aria-hidden="true">${g}</svg>` +
+        `<div class="tdl-gutter" style="width:${w}px">${lines}<svg width="${w}" height="${H}" viewBox="0 0 ${w} ${H}" aria-hidden="true">${g}</svg></div>` +
         `<a class="tdl-main" href="${escapeXml(o.hrefFor(v.id))}"><span class="tdl-title">${escapeXml(v.title)}</span>` +
         `<span class="tdl-meta">${escapeXml(meta)}${note ? ` · ${escapeXml(note)}` : ""}</span></a>` +
-        (o.twistHref ? `<a class="tdl-twist" href="${escapeXml(o.twistHref(v.id))}" aria-label="Twist ${escapeXml(v.title)}">${TWIST_ICON}Twist</a>` : "") +
+        (o.twistHref
+          ? `<a class="tdl-twist" href="${escapeXml(o.twistHref(v.id))}" aria-label="Twist ${escapeXml(v.title)}">${TWIST_ICON}<span class="tdl-twist-label">Twist</span></a>`
+          : "") +
         `</li>`
       );
     })
@@ -1251,17 +1261,39 @@ export function branchListHtml(versions: TreeVersion[], o: BranchListOptions): s
 
 /** The twist icon: one line splitting in two. */
 export const TWIST_ICON =
-  `<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M8 15V9"/><path d="M8 9C8 6 6.5 4.5 4 3"/><path d="M8 9C8 6 9.5 4.5 12 3"/><circle cx="12.3" cy="2.8" r="1.7" fill="currentColor" stroke="none"/></svg>`;
+  `<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M5 15V2"/><path d="M5 11V9.5Q5 6 8.5 6H10.5"/><circle cx="12.4" cy="6" r="1.8" fill="currentColor" stroke="none"/></svg>`;
 
 /** Styles for branchListHtml (the app will move these into its stylesheet). */
 export const BRANCH_LIST_CSS =
   `.tdl{list-style:none;margin:0;padding:0}` +
   `.tdl-row{display:flex;align-items:stretch;min-height:64px;border-radius:12px}` +
-  `.tdl-row:hover{background:#F3EADA}` +
-  `.tdl-gutter{flex:none;display:block}` +
+  `.tdl-row:hover,.tdl-row:focus-within{background:#F3EADA}` +
+  `.tdl-gutter{flex:none;position:relative}.tdl-gutter svg{position:absolute;top:0;left:0}` +
+  `.tdl-v{position:absolute;top:0;bottom:0;width:1.5px;margin-left:-.75px;background:${LINE.branch}}` +
+  `.tdl-row:hover .tdl-curve,.tdl-row:focus-within .tdl-curve{stroke:#B4532A}.tdl-row:hover .tdl-own{background:#B4532A}` +
   `.tdl-main{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;padding:8px 8px 10px 4px;color:#2B211B;text-decoration:none}` +
   `.tdl-main:focus-visible,.tdl-twist:focus-visible{outline:2px solid #B4532A;outline-offset:2px;border-radius:8px}` +
   `.tdl-title{font-weight:600;font-size:16px;line-height:1.3}` +
   `.tdl-meta{font-size:13px;color:#6B5D52;margin-top:2px}` +
-  `.tdl-twist{flex:none;align-self:center;display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 14px;border-radius:999px;color:#8F3E1D;font-weight:600;font-size:14px;text-decoration:none}` +
-  `.tdl-twist:hover{background:#FBEFC8}`;
+  `.tdl-twist{flex:none;align-self:center;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;min-width:44px;padding:0 14px;border-radius:999px;color:#6B5D52;font-weight:600;font-size:14px;text-decoration:none}` +
+  `.tdl-twist:hover,.tdl-twist:focus-visible{color:#8F3E1D;background:#FBEFC8}` +
+  `@media (max-width:520px){.tdl-twist{padding:0}.tdl-twist-label{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}}`;
+
+/**
+ * The branch-map reading of a drawing: the original's dot sits at the base where everything grows from, each
+ * version with twists has its dot on the line at its fork, and the fork spurs go away. `shallow` keeps only the
+ * first two generations (for minis of big trees).
+ */
+function asBranchMap(d: TreeDrawing, shallow = false): TreeDrawing {
+  const spurStart = new Map(d.limbs.filter((l) => l.spur && l.to).map((l) => [l.to!, l.c[0]]));
+  const tips = d.tips
+    .filter((t) => !shallow || d.tips.length <= 25 || t.depth <= 1)
+    .map((t) => {
+      if (d.tips.length > 1 && t.parentId === null && d.tips.filter((q) => q.parentId === null).length === 1) return { ...t, x: d.ground.rootX, y: d.ground.y, side: "right" as const };
+      const at = spurStart.get(t.id);
+      return at ? { ...t, x: at.x, y: at.y } : t;
+    });
+  const keep = new Set(tips.map((t) => t.id));
+  const limbs = d.limbs.filter((l) => (d.tips.length === 1 || !l.spur) && (l.to == null || keep.has(l.to)));
+  return { ...d, tips, limbs };
+}
