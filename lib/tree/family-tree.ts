@@ -956,7 +956,7 @@ function cleanLabels(d: TreeDrawing, compact: boolean, rankAt: number): CleanLab
     out.some((p) => p.x - 4 < x + w && x < p.x + p.w + 4 && p.y < y + h && y < p.y + p.h) ||
     tips.some((q) => q !== self && q.x + 18 > x && q.x - 18 < x + w && q.y + 16 > y && q.y - 18 < y + h);
   for (const t of [...chosen].sort((a, b) => a.y - b.y)) {
-    const lines = wrapTitle(t.title, compact ? 15 : 24);
+    const lines = wrapTitle(t.title, compact ? 17 : 24);
     const meta = many ? null : stageLabel(t, rankAt);
     const w = Math.max(...lines.map((l) => l.length * 7.6), meta ? meta.length * 6.4 : 0);
     const h = lines.length * 18 + (meta ? 16 : 0);
