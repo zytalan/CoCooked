@@ -626,7 +626,7 @@ export type PlacedTag = {
  * - `compact` (phones): every version up to `maxCards` gets a small inline name instead of a card.
  */
 export function layoutTags(d: TreeDrawing, o: { maxCards?: number; inline?: number; compact?: boolean; rankAt?: number } = {}): PlacedTag[] {
-  const maxCards = o.maxCards ?? 12;
+  const maxCards = o.maxCards ?? 8;
   const rankAt = o.rankAt ?? 3;
   const tips = d.tips;
   const crownMin = Math.min(...tips.map((t) => t.x), d.ground.rootX) - 26;
@@ -645,33 +645,38 @@ export function layoutTags(d: TreeDrawing, o: { maxCards?: number; inline?: numb
         const meta = stageLabel(t, rankAt);
         const w = Math.max(...lines.map((l) => l.length * (plain ? 6.6 : 7.1)), meta.length * 5.9) + (plain ? 28 : 44);
         const h = 14 + lines.length * 16 + 16;
-        const y = Math.max(t.y - h / 2, bottom + 10);
+        const markY = t.stage === "fruit" ? t.y + 15 : t.y;
+        const y = Math.max(markY - h / 2, bottom + 10);
         bottom = y + h;
         const s = side === "left" ? -1 : 1;
         const edge = side === "left" ? crownMin + (plain ? 10 : 0) : crownMax - (plain ? 10 : 0);
         const x = side === "left" ? edge - w : edge;
         const cy = y + h / 2;
-        const from = t.x + s * 12;
+        const from = t.x + s * (t.stage === "fruit" ? 13 : 10);
         // straight along the tip's height; a tag that had to move down gets a right-angled elbow, and lower
         // tags turn further in, so no two leaders ever cross
         const turn = s > 0 ? Math.max(edge - (6 + 9 * i), from + 6) : Math.min(edge + 6 + 9 * i, from - 6);
-        const leader = Math.abs(cy - t.y) < 1 ? `M${n1(from)} ${n1(t.y)}H${n1(edge)}` : `M${n1(from)} ${n1(t.y)}H${n1(turn)}V${n1(cy)}H${n1(edge)}`;
+        const leader = Math.abs(cy - markY) < 1 ? `M${n1(from)} ${n1(markY)}H${n1(edge)}` : `M${n1(from)} ${n1(markY)}H${n1(turn)}V${n1(cy)}H${n1(edge)}`;
         out.push({ tip: t, mode: plain ? "plain" : "card", lines, meta, x, y, w, h, side, leader });
       }
     }
     return out;
   }
 
-  const chosen = tips
-        .filter((t) => t.stage === "fruit")
-        .sort((a, b) => (b.score ?? 0) - (a.score ?? 0) || b.cooks - a.cooks)
-        .slice(0, o.inline ?? 5);
+  // up to 30 versions every tip gets its name; past that only the best fruit, the rest on hover
+  const chosen =
+    tips.length <= 30
+      ? tips
+      : tips
+          .filter((t) => t.stage === "fruit")
+          .sort((a, b) => (b.score ?? 0) - (a.score ?? 0) || b.cooks - a.cooks)
+          .slice(0, o.inline ?? 5);
   const placed: PlacedTag[] = [];
   for (const t of [...chosen].sort((a, b) => a.y - b.y)) {
     const lines = wrapTitle(t.title, o.compact ? 16 : 20);
     const meta = stageLabel(t, rankAt);
-    const w = Math.max(...lines.map((l) => l.length * 6.4), meta.length * 5.6);
-    const h = lines.length * 14 + 14;
+    const w = Math.max(...lines.map((l) => l.length * 6.4));
+    const h = lines.length * 14 + 2;
     const s = t.side === "left" ? -1 : 1;
     const x = s > 0 ? t.x + 16 : t.x - 16 - w;
     let y = t.y + (t.stage === "fruit" ? 6 : -8);
@@ -711,8 +716,8 @@ export function treeSvg(d: TreeDrawing, o: TreeSvgOptions): string {
   const tags = layoutTags(d, { compact: o.compact, rankAt });
   const tagOf = new Map(tags.map((t) => [t.tip.id, t]));
   const [vx, vy, vw, vh] = d.viewBox;
-  const minX = Math.min(vx, ...tags.map((t) => t.x - 8));
-  const maxX = Math.max(vx + vw, ...tags.map((t) => t.x + t.w + 8));
+  const minX = Math.min(vx, ...tags.map((t) => t.x - 18));
+  const maxX = Math.max(vx + vw, ...tags.map((t) => t.x + t.w + 18));
   const maxY = Math.max(vy + vh, ...tags.map((t) => t.y + t.h + 8));
   const W = maxX - minX;
   const H = maxY - vy;
@@ -738,9 +743,9 @@ export function treeSvg(d: TreeDrawing, o: TreeSvgOptions): string {
       if (tag?.mode === "card" || tag?.mode === "plain") {
         const card = tag.mode === "card";
         tagSvg =
-          `<path d="${tag.leader}" fill="none" stroke="${C.ink}" stroke-width=".8" stroke-opacity=".7"/>` +
-          `<circle cx="${n1(t.x + (tag.side === "left" ? -12 : 12))}" cy="${n1(t.y)}" r="1.8" fill="${C.ink}"/>` +
-          `<rect class="td-tagbox" x="${n1(tag.x)}" y="${n1(tag.y)}" width="${n1(tag.w)}" height="${n1(tag.h)}" rx="7" fill="${card ? "#FFFDF8" : "#FBF6EC"}" stroke="${C.ink}" stroke-width="${card ? ".9" : "0"}"/>` +
+          `<path d="${tag.leader}" fill="none" stroke="${C.ink}" stroke-width=".7" stroke-opacity=".55"/>` +
+          `<rect class="td-tagbox" x="${n1(tag.x)}" y="${n1(tag.y)}" width="${n1(tag.w)}" height="${n1(tag.h)}" rx="6" fill="${card ? "#FFFDF8" : "#FBF6EC"}" stroke="${card ? "#D9C8AC" : "none"}" stroke-width="1"/>` +
+          (card ? `<circle cx="${n1(tag.side === "left" ? tag.x + tag.w - 7 : tag.x + 7)}" cy="${n1(tag.y + tag.h / 2)}" r="2.2" fill="#FBF6EC" stroke="#D9C8AC"/>` : "") +
           glyph(t, tag.x + 16, tag.y + 18) +
           tag.lines.map((l, i) => `<text x="${n1(tag.x + 30)}" y="${n1(tag.y + 22 + i * 16)}" class="td-name">${escapeXml(l)}</text>`).join("") +
           `<text x="${n1(tag.x + 30)}" y="${n1(tag.y + 22 + tag.lines.length * 16)}" class="td-meta">${escapeXml(tag.meta)}</text>`;
@@ -748,8 +753,7 @@ export function treeSvg(d: TreeDrawing, o: TreeSvgOptions): string {
         const anchor = tag.side === "left" ? "end" : "start";
         const tx = tag.side === "left" ? tag.x + tag.w : tag.x;
         tagSvg =
-          tag.lines.map((l, i) => `<text x="${n1(tx)}" y="${n1(tag.y + 12 + i * 14)}" text-anchor="${anchor}" class="td-name td-halo td-small">${escapeXml(l)}</text>`).join("") +
-          `<text x="${n1(tx)}" y="${n1(tag.y + 12 + tag.lines.length * 14)}" text-anchor="${anchor}" class="td-meta td-halo">${escapeXml(tag.meta)}</text>`;
+          tag.lines.map((l, i) => `<text x="${n1(tx)}" y="${n1(tag.y + 12 + i * 14)}" text-anchor="${anchor}" class="td-name td-halo td-small">${escapeXml(l)}</text>`).join("");
       }
       const ry = t.stage === "fruit" ? t.y + 8 : t.y;
       return (
