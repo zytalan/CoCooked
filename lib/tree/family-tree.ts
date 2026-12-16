@@ -314,7 +314,7 @@ export function layoutFamilyTree(versions: TreeVersion[], options: TreeOptions =
     const leader = [...top.children].sort((a, b) => b.size - a.size || a.id.localeCompare(b.id))[0];
     const others = top.children.filter((c) => c !== leader).sort((a, b) => Math.abs(b.x - top.x) - Math.abs(a.x - top.x));
     others.forEach((c, i) => {
-      const f = 0.52 + (0.4 * i) / Math.max(1, others.length);
+      const f = 0.3 + (0.55 * i) / Math.max(1, others.length);
       attach.set(c.id, cubic(...trunkCurve, f));
     });
   }
@@ -368,7 +368,8 @@ export function layoutFamilyTree(versions: TreeVersion[], options: TreeOptions =
       const rise = Math.max(1, a.y - to.y);
       const chord = Math.hypot(dx, rise);
       // leave at the chord's angle (never flatter than 65°), then turn up toward the light
-      const ang = Math.min(Math.atan2(Math.abs(dx), rise) * 1.08, (65 * Math.PI) / 180);
+      // side limbs leave the stem at 30° or more, so thin lines never run alongside it
+      const ang = Math.max(attach.has(c.id) ? (30 * Math.PI) / 180 : 0, Math.min(Math.atan2(Math.abs(dx), rise) * 1.08, (65 * Math.PI) / 180));
       const s = dx >= 0 ? 1 : -1;
       const curve: [P, P, P, P] = [
         a,
@@ -425,10 +426,10 @@ export function layoutFamilyTree(versions: TreeVersion[], options: TreeOptions =
   const g = options.ghostOn ? byId.get(options.ghostOn) : null;
   if (g) {
     const tip = tips.find((t) => t.id === g.id)!;
-    // grow inward, toward the trunk, so it never sits on the version's own tag
-    const s = tip.side === "left" ? 1 : -1;
-    const ang = -Math.PI / 2 + s * 0.7;
-    ghost = { x: tip.x + Math.cos(ang) * 30, y: tip.y + Math.sin(ang) * 30, angle: ang, parentId: g.id, fromX: tip.x, fromY: tip.y };
+    // grow nearly straight up and slightly outward: clear of the stem, the lit lineage and the version's own label
+    const s = tip.side === "left" ? -1 : 1;
+    const ang = -Math.PI / 2 + s * 0.25;
+    ghost = { x: tip.x + Math.cos(ang) * 40, y: tip.y + Math.sin(ang) * 40, angle: ang, parentId: g.id, fromX: tip.x, fromY: tip.y };
   }
 
   // ground line, hand-drawn
@@ -1261,7 +1262,7 @@ export function branchListHtml(versions: TreeVersion[], o: BranchListOptions): s
 
 /** The twist icon: one line splitting in two. */
 export const TWIST_ICON =
-  `<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M5 15V2"/><path d="M5 11V9.5Q5 6 8.5 6H10.5"/><circle cx="12.4" cy="6" r="1.8" fill="currentColor" stroke="none"/></svg>`;
+  `<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M5 15V1.5"/><path d="M5 11.5C5 8.5 11 9 11 5.5V5"/><circle cx="11" cy="3.2" r="1.8" fill="currentColor" stroke="none"/></svg>`;
 
 /** Styles for branchListHtml (the app will move these into its stylesheet). */
 export const BRANCH_LIST_CSS =
