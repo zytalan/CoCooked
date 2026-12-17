@@ -34,9 +34,9 @@ test("join → browse dish → compare → log a cook → fork", async ({ page }
 
   // Third cook ranks it: its row shows a rating.
   await page.getByRole("link", { name: "Tiramisu" }).first().click();
-  const row = page.locator(".td-row", { has: page.getByRole("link", { name: "Eggless tiramisu with whipped cream", exact: true }) });
+  const row = page.locator(".td-row:visible", { has: page.getByRole("link", { name: "Eggless tiramisu with whipped cream", exact: true }) });
   await expect(row.getByText(/★ \d\.\d/)).toBeVisible();
-  await page.getByRole("link", { name: /Eggless tiramisu with whipped cream/ }).first().click();
+  await page.goto((await row.getByRole("link").first().getAttribute("href"))!);
 
   // Fork it.
   await page.getByRole("link", { name: "Twist this version" }).click();

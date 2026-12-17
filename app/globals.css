@@ -156,6 +156,18 @@ h1, h2, h3, .font-display {
 }
 .td-row > .td-light { margin-top: 7px; }
 .td-row:hover { background: var(--td-row-hover); }
+.td-row--current, .td-row--current:hover { background: var(--td-selected); }
+.td-row--current .td-row-title { color: var(--td-text); }
+.td-branch--more::before { border-style: dashed; }
+.td-branch--more .td-row { padding-left: 4px; }
+
+/* the moment a cook lights a version */
+.td-light--new { animation: td-bulb-on var(--td-dur-glow-grow) var(--td-ease) both; }
+@keyframes td-bulb-on {
+  0% { transform: scale(0.35); opacity: 0; box-shadow: 0 0 0 0 transparent; }
+  40% { transform: scale(1); opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) { .td-light--new { animation: none; } }
 .td-row-title { font-size: 16px; font-weight: 600; line-height: 1.35; }
 .td-row-title:hover { color: var(--td-link); }
 .td-twist {

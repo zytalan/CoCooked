@@ -16,6 +16,8 @@ export type BranchRow = {
   extra?: ReactNode;
   /** Shown at the row's end, before Twist (e.g. a compare checkbox). */
   aside?: ReactNode;
+  /** "You are here": the row gets the selected tint and its light gets an accent ring. */
+  current?: boolean;
 };
 
 type Node = BranchRow & { children: Node[] };
@@ -38,19 +40,19 @@ function tree(rows: BranchRow[]): Node[] {
 }
 
 /** The light at a version's tip: an unlit bead with no cooks; a warm bulb that grows with each cook. */
-export function VersionLight({ cooks, top, rankAt }: { cooks: number; top?: boolean; rankAt: number }) {
+export function VersionLight({ cooks, top, rankAt, fresh }: { cooks: number; top?: boolean; rankAt: number; fresh?: boolean }) {
   const step = Math.min(cooks, rankAt);
   const glow = cooks === 0 ? undefined : top ? "var(--td-glow-top)" : `var(--td-glow-${Math.min(3, step)})`;
   return (
     <span
       aria-hidden="true"
-      className={`td-light ${cooks === 0 ? "td-light--unlit" : "td-light--lit"} ${top ? "td-light--top" : ""}`}
+      className={`td-light ${cooks === 0 ? "td-light--unlit" : "td-light--lit"} ${top ? "td-light--top" : ""} ${fresh ? "td-light--new" : ""}`}
       style={glow ? ({ "--glow": glow } as CSSProperties) : undefined}
     />
   );
 }
 
-export function BranchList({ rows, rankAt, twistHref }: { rows: BranchRow[]; rankAt: number; twistHref: (id: string) => string }) {
+export function BranchList({ rows, rankAt, twistHref, more }: { rows: BranchRow[]; rankAt: number; twistHref: (id: string) => string; more?: Record<string, ReactNode> }) {
   const roots = tree(rows);
   const meta = (r: BranchRow) => {
     const parts: ReactNode[] = [];
@@ -69,7 +71,7 @@ export function BranchList({ rows, rankAt, twistHref }: { rows: BranchRow[]; ran
     <ul className={depth === 0 ? "td-branches" : "td-twigs"}>
       {ns.map((n) => (
         <li key={n.id} className={`td-branch ${n.dim ? "opacity-50" : ""}`}>
-          <div className="td-row group">
+          <div className={`td-row group ${n.current ? "td-row--current" : ""}`} aria-current={n.current ? "page" : undefined}>
             <VersionLight cooks={n.cooks} top={n.top} rankAt={rankAt} />
             <div className="min-w-0 flex-1">
               <Link href={`/r/${n.id}`} className="td-row-title">{n.title}</Link>
@@ -88,6 +90,13 @@ export function BranchList({ rows, rankAt, twistHref }: { rows: BranchRow[]; ran
             </Link>
           </div>
           {n.children.length > 0 && render(n.children, depth + 1)}
+          {more?.[n.id] && (
+            <ul className="td-twigs">
+              <li className="td-branch td-branch--more">
+                <div className="td-row text-[14px] text-muted">{more[n.id]}</div>
+              </li>
+            </ul>
+          )}
         </li>
       ))}
     </ul>
