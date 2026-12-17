@@ -656,3 +656,20 @@ export async function getActiveChallengesForDish(dishId: string) {
     [dishId],
   );
 }
+
+/** Every published version with its parent and cook count, grouped by dish (for the home page sprigs). */
+export async function listVersionShapes() {
+  const db = await getDb();
+  const rows = await db.query<{ id: string; dish_id: string; parent_id: string | null; title: string; cooks: number }>(
+    `select r.id, r.dish_id, r.parent_id, r.title, count(c.id)::int as cooks
+       from recipes r left join cook_logs c on c.recipe_id = r.id and c.status = 'visible'
+      where r.status = 'published' group by r.id order by r.published_at`,
+  );
+  const out = new Map<string, { id: string; parentId: string | null; title: string; cooks: number }[]>();
+  for (const r of rows) {
+    const list = out.get(r.dish_id) ?? [];
+    list.push({ id: r.id, parentId: r.parent_id, title: r.title, cooks: r.cooks });
+    out.set(r.dish_id, list);
+  }
+  return out;
+}

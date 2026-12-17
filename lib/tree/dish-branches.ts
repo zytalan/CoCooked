@@ -29,7 +29,7 @@ export function branchRows(board: Board, opts: { dim?: (id: string) => boolean }
 }
 
 /** The night branch map: SVG string plus what the photo card shows for each version. */
-export function branchMap(board: Board, o: { dish: string; origin?: string | null }) {
+export function branchMap(board: Board, o: { dish: string; origin?: string | null; width?: number; height?: number; phoneHeight?: number }) {
   const rankAt = config.ranking.needsCooksBelow;
   const versions: TreeVersion[] = board.recipes.map((r) => {
     const s = board.stats.get(r.id);
@@ -62,8 +62,8 @@ export function branchMap(board: Board, o: { dish: string; origin?: string | nul
   });
   const n = versions.length;
   // drawn at the size it is shown, so labels stay at 13px or more
-  const svg = draw(960, Math.min(760, 400 + n * 28), "dish-map");
-  const svgPhone = draw(360, Math.min(720, 440 + n * 34), "dish-map-phone");
+  const svg = draw(o.width ?? 960, o.height ?? Math.min(760, 400 + n * 28), o.width ? "hero-map" : "dish-map");
+  const svgPhone = draw(360, o.phoneHeight ?? Math.min(720, 440 + n * 34), o.width ? "hero-map-phone" : "dish-map-phone");
   const peek: Record<string, PeekInfo> = {};
   for (const r of board.recipes) {
     const s = board.stats.get(r.id);
