@@ -8,11 +8,10 @@ test("join → browse dish → compare → log a cook → fork", async ({ page }
   await page.getByRole("button", { name: "Create account" }).click();
   await expect(page.getByRole("heading", { name: "Dishes" })).toBeVisible();
 
-  // Dish page: ranked list and needs-cooks list.
+  // Dish page: the branch list, with the top version marked.
   await page.getByRole("link", { name: /Tiramisu/ }).click();
   await expect(page.getByRole("heading", { name: "Tiramisu", level: 1 })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Ranked by cooks" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Needs cooks" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Branches" })).toBeVisible();
   await expect(page.getByText("Top version", { exact: true })).toBeVisible();
 
   // Compare two versions.
@@ -33,11 +32,11 @@ test("join → browse dish → compare → log a cook → fork", async ({ page }
   await expect(page.getByText("Cook logged.")).toBeVisible();
   await expect(page.getByText("Added a pinch of salt to the cream.")).toBeVisible();
 
-  // Third cook moves it out of "Needs cooks" and into the ranked list.
+  // Third cook ranks it: its row shows a rating.
   await page.getByRole("link", { name: "Tiramisu" }).first().click();
-  const ranked = page.locator("ol");
-  await expect(ranked.getByRole("link", { name: /Eggless tiramisu with whipped cream/ })).toBeVisible();
-  await page.getByRole("link", { name: /Eggless tiramisu with whipped cream/ }).first().click();
+  const row = page.locator(".td-row:visible", { has: page.getByRole("link", { name: "Eggless tiramisu with whipped cream", exact: true }) });
+  await expect(row.getByText(/★ \d\.\d/)).toBeVisible();
+  await page.goto((await row.getByRole("link").first().getAttribute("href"))!);
 
   // Fork it.
   await page.getByRole("link", { name: "Twist this version" }).click();
@@ -54,10 +53,10 @@ test("join → browse dish → compare → log a cook → fork", async ({ page }
   await expect(page.getByText("⚠ Contains alcohol.")).toBeVisible();
   await expect(page.getByRole("navigation").getByRole("link", { name: "Eggless tiramisu with whipped cream" })).toBeVisible();
 
-  // It shows up in the family tree.
+  // It shows up on the branch map.
   await page.getByRole("link", { name: "Tiramisu" }).first().click();
-  await page.getByRole("link", { name: "Family tree" }).click();
-  await expect(page.getByRole("link", { name: "Eggless tiramisu with rum" })).toBeVisible();
+  await page.getByRole("link", { name: "Map", exact: true }).click();
+  await expect(page.locator("#dish-map").getByRole("link", { name: /Eggless tiramisu with rum/ })).toBeVisible();
 });
 
 test("an invalid invite link says so", async ({ page }) => {
@@ -71,9 +70,9 @@ test("visitors can browse without signing in; cooking asks them to sign in", asy
   await expect(page.getByRole("banner").getByRole("link", { name: "Sign in" })).toBeVisible();
 
   await page.goto("/d/tiramisu");
-  await expect(page.getByRole("heading", { name: "Ranked by cooks" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Branches" })).toBeVisible();
   await page.goto("/d/tiramisu/tree");
-  await expect(page.getByRole("link", { name: "Matcha tiramisu" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Matcha tiramisu", exact: true })).toBeVisible();
   await page.goto("/d/tiramisu/compare");
   await expect(page.getByRole("table")).toBeVisible();
 
@@ -112,7 +111,7 @@ test("anyone can sign up without an invite", async ({ page }) => {
 test("world dishes show allergen labels and preference chips filter versions", async ({ page }) => {
   await page.goto("/d/kung-pao-chicken");
   await page.getByRole("link", { name: "No nuts or peanuts" }).click();
-  await expect(page.getByText("1 version hidden.")).toBeVisible();
+  await expect(page.getByText("1 version doesn't fit, shown faded.")).toBeVisible();
   await page.goto("/d/kung-pao-chicken");
   await page.getByRole("link", { name: "Home-style Kung Pao chicken" }).click();
   await expect(page.getByText(/Allergens: .*peanuts/)).toBeVisible();
