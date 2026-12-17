@@ -41,8 +41,6 @@ export function branchMap(board: Board, o: { dish: string; origin?: string | nul
       title: r.title,
       cooks,
       score: ranked ? s?.avg ?? null : null,
-      // one paper crane per cook (the renderer shows up to 5, then "+n")
-      tags: Array.from({ length: cooks }, () => ({})),
     };
   });
   const draw = (width: number, height: number, id: string) => renderLitBranches(versions, {

@@ -165,7 +165,7 @@ export default async function DishPage({ params, searchParams }: PageProps<"/d/[
           <div className="td-night-panel overflow-hidden px-1 py-3 md:px-4" data-surface="night">
             <BranchMap svg={map.svg} svgPhone={map.svgPhone} peek={map.peek} label={`${dish.name} branch map`} />
             <p className="px-3 pb-2 text-[13px] text-[var(--td-c-night-muted)]">
-              {lit} of {board.recipes.length} versions lit. Hover or focus a light to see the dish; each paper crane is one cook.
+              {lit} of {board.recipes.length} versions lit. Hover or focus a light to see the dish; brighter lights have more cooks.
             </p>
           </div>
         ) : (

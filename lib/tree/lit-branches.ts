@@ -58,6 +58,8 @@ export type LitOptions = {
   background?: string;
   /** Above this many versions only the `maxLabels` most-cooked get a visible name (all keep a tooltip). */
   maxLabels?: number;
+  /** Hang a paper crane per cook. Off by default (Alan, 2026-12-17: lights only). */
+  cranes?: boolean;
   /** Crane size in px, nose to tail (each crane varies +0/+1 px). Default 11 (day) / 15 (night, hero, map). */
   craneSize?: number;
 };
@@ -554,7 +556,7 @@ function layoutOnce(versions: TreeVersion[], o: LitOptions, rankAt: number, gx: 
   // ---- tags: hang from the branch that leads to the version, nearest the bulb first
   for (const e of edges) {
     const v = e.toN.v!;
-    const total = Math.max(v.cooks, v.tags?.length ?? 0);
+    const total = o.cranes ? Math.max(v.cooks, v.tags?.length ?? 0) : 0;
     if (!total) continue;
     const want = Math.min(5, total);
     let placed = 0;
