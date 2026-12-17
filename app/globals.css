@@ -1,28 +1,42 @@
 @import "tailwindcss";
+@import "./tokens.css";
 
 :root {
-  --background: #fbf8f3;
-  --surface: #ffffff;
-  --foreground: #2a2420;
-  --muted: #6f655c;
-  --line: #e7dfd4;
-  --accent: #b4532a;
-  --accent-soft: #f6e6dc;
-  --good: #3f7a4a;
-  --warn-bg: #fff4dc;
+  /* Legacy names used across the app, now pointing at the "Lit branches" tokens (app/tokens.css).
+     Day = paper; dark mode and [data-surface="night"] = night, handled inside tokens.css. */
+  --background: var(--td-bg);
+  --surface: var(--td-surface);
+  --surface-sunk: var(--td-surface-sunk);
+  --foreground: var(--td-text);
+  --muted: var(--td-text-muted);
+  --line: var(--td-hairline);
+  --accent: var(--td-action);
+  --accent-hover: var(--td-action-hover);
+  --on-accent: var(--td-on-action);
+  --accent-soft: var(--td-selected);
+  --link: var(--td-link);
+  --good: var(--td-success);
+  --warn-bg: var(--td-light-core);
   --warn-fg: #7a5410;
 }
 
+[data-surface="night"] {
+  --background: var(--td-bg);
+  --surface: var(--td-surface);
+  --surface-sunk: var(--td-surface-sunk);
+  --foreground: var(--td-text);
+  --muted: var(--td-text-muted);
+  --line: var(--td-hairline);
+  --accent: var(--td-action);
+  --accent-hover: var(--td-action-hover);
+  --on-accent: var(--td-on-action);
+  --accent-soft: var(--td-selected);
+  --link: var(--td-link);
+  --good: var(--td-success);
+}
+
 @media (prefers-color-scheme: dark) {
-  :root {
-    --background: #1a1714;
-    --surface: #231f1b;
-    --foreground: #f1ebe4;
-    --muted: #a99f95;
-    --line: #3a332d;
-    --accent: #e08a5f;
-    --accent-soft: #3a2a20;
-    --good: #7fbf8a;
+  :root:not([data-surface="day"]) {
     --warn-bg: #3a2f17;
     --warn-fg: #f0cf87;
   }
@@ -36,10 +50,15 @@
   --color-line: var(--line);
   --color-accent: var(--accent);
   --color-accent-soft: var(--accent-soft);
+  --color-accent-hover: var(--accent-hover);
+  --color-on-accent: var(--on-accent);
+  --color-surface-sunk: var(--surface-sunk);
+  --color-link: var(--link);
   --color-good: var(--good);
   --color-warn-bg: var(--warn-bg);
   --color-warn-fg: var(--warn-fg);
-  --font-sans: var(--font-geist-sans);
+  --font-sans: var(--font-source-sans), var(--td-font-sans);
+  --font-serif: var(--font-fraunces), var(--td-font-serif);
 }
 
 body {
@@ -47,27 +66,38 @@ body {
   color: var(--foreground);
 }
 
+h1, h2, h3, .font-display {
+  font-family: var(--font-serif);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+:focus-visible {
+  outline: 2px solid var(--td-focus);
+  outline-offset: 2px;
+}
+
 @layer components {
   .btn {
-    @apply inline-flex items-center justify-center gap-1 rounded-lg bg-accent px-4 py-2 text-sm font-medium text-white hover:opacity-90 disabled:opacity-50;
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-accent px-5 py-2 text-[15px] font-semibold text-on-accent transition-colors hover:bg-accent-hover disabled:opacity-50;
   }
   .btn-ghost {
-    @apply inline-flex items-center justify-center gap-1 rounded-lg border border-line bg-surface px-4 py-2 text-sm font-medium hover:bg-accent-soft;
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-line bg-surface px-5 py-2 text-[15px] font-semibold transition-colors hover:bg-surface-sunk;
   }
   .card {
-    @apply rounded-xl border border-line bg-surface p-4;
+    @apply rounded-2xl border border-line bg-surface p-4;
   }
   .input {
-    @apply w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm outline-none focus:border-accent;
+    @apply w-full rounded-xl border border-line bg-surface px-3 py-2 text-[15px] outline-none focus:border-accent;
   }
   .label {
     @apply mb-1 block text-sm font-medium;
   }
   .chip {
-    @apply inline-flex items-center rounded-full bg-accent-soft px-2 py-0.5 text-xs;
+    @apply inline-flex items-center rounded-full border border-line bg-surface px-2.5 py-0.5 text-[13px];
   }
   .link {
-    @apply text-accent underline-offset-2 hover:underline;
+    @apply text-link underline-offset-2 hover:underline;
   }
 }
 
