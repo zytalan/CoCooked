@@ -34,8 +34,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html lang="en" className={`${sans.variable} ${serif.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col font-sans">
         <header className="border-b border-line bg-surface">
-          <div className="mx-auto flex max-w-4xl items-center justify-between gap-4 px-4 py-3">
-            <Link href="/" aria-label={t.appName} className="flex items-center gap-2 rounded-lg">
+          <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 py-3">
+            <Link href="/" className="flex items-center gap-2 rounded-lg">
               {/* eslint-disable-next-line @next/next/no-img-element -- static brand SVG, already optimal */}
               <img src="/brand/mark.svg" alt="" width={28} height={28} className="size-7" />
               <span className="font-display text-[22px] leading-none">{t.appName}</span>
@@ -59,7 +59,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             </div>
           </div>
         </header>
-        <main className="mx-auto w-full max-w-4xl flex-1 px-4 py-6">
+        <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6">
           <Suspense fallback={<p className="text-muted">Loading…</p>}>{children}</Suspense>
         </main>
         <footer className="border-t border-line py-4 text-center text-[13px] text-muted">
