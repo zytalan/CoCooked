@@ -1,0 +1,303 @@
+/* TwistDish design tokens. Brand contract v1 + v1.1 (DESIGN.md), WO-3, 2026-12-17.
+ *
+ * Two surfaces: day (paper, the default for reading pages) and night (showcase panels, home hero,
+ * map view, OG image, dark mode). Components use only the semantic --td-* names in the second block;
+ * the raw palette in the first block exists so the semantic layer can point at it.
+ *
+ *   <html>                         day
+ *   <html data-surface="night">    night (whole page, e.g. dark mode toggle)
+ *   <section data-surface="night"> night panel inside a day page (home hero, map view)
+ *   <section data-surface="day">   force day inside a night page
+ *   prefers-color-scheme: dark     night, unless an ancestor sets data-surface="day"
+ *
+ * Fonts (Google Fonts):
+ *   https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Source+Sans+3:wght@400;600&display=swap
+ */
+
+:root {
+  /* ---------- raw palette (contract, exact) ---------- */
+  --td-c-paper: #FBF6EC;
+  --td-c-card: #FFFDF8;
+  --td-c-paper-deep: #F3EADA;
+  --td-c-ink: #2B211B;
+  --td-c-muted: #6B5D52;
+  --td-c-line: #E6DAC6;
+  --td-c-branch: #BDAC98;
+  --td-c-accent: #B4532A;
+  --td-c-link: #8F3E1D;
+  --td-c-herb: #4E6B3A;
+  --td-c-butter: #F2C14E;
+
+  --td-c-night: #14100C;
+  --td-c-night-raised: #1E1813;
+  --td-c-night-line: #3A2F27;
+  --td-c-branch-night: #5C4B3E;
+  --td-c-night-ink: #F4EDE2;
+  --td-c-night-muted: #B9AC9C;
+  --td-c-accent-night: #E07A4F;
+
+  /* ---------- light: the glow. Never text, buttons or UI chrome. One colour family only. ---------- */
+  --td-light-core: #FFF3D6;
+  --td-light-bulb: #FFD27A;
+  --td-light-halo: #F2B84B;
+  --td-light-halo-from: 0.55;           /* radial halo opacity at centre → 0 at edge */
+  --td-light-halo-to: 0;
+  /* glow radius (px) by cooks; day = on paper, subtle */
+  --td-glow-day-1: 6px;
+  --td-glow-day-2: 10px;
+  --td-glow-day-3: 14px;                /* 3+ cooks = ranked, fully lit */
+  --td-glow-day-top: 20px;              /* best-rated version, + twinkle */
+  /* night (v1.1): bigger, reads like a wall light */
+  --td-glow-night-1: 10px;
+  --td-glow-night-2: 16px;
+  --td-glow-night-3: 22px;
+  --td-glow-night-top: 32px;
+  --td-glow-bloom2-scale: 2;            /* faint second bloom at 2x the radius (night only) */
+  --td-glow-bloom2-opacity: 0.12;
+  /* unlit bead */
+  --td-bead-size: 7px;                  /* 3.5px radius, 1.5px ring */
+  --td-bead-ring-width: 1.5px;
+
+  /* ---------- cranes (hanging cook logs): the five paper colours. Nothing else, ever. ---------- */
+  --td-crane-terracotta: #C8643A;
+  --td-crane-herb: #6E8B57;
+  --td-crane-butter: #E9B949;
+  --td-crane-sky: #7C9BB5;
+  --td-crane-rose: #D49A93;
+  /* lighter top (wing) facet, v1.1 */
+  --td-crane-terracotta-tint: #D99375;
+  --td-crane-herb-tint: #9AAE89;
+  --td-crane-butter-tint: #F0CE80;
+  --td-crane-sky-tint: #A3B9CB;
+  --td-crane-rose-tint: #E1B8B3;
+  /* darker bottom (body) facet = base mixed 16% toward black (what the renderer draws) */
+  --td-crane-terracotta-shade: #A85431;
+  --td-crane-herb-shade: #5C7549;
+  --td-crane-butter-shade: #C49B3D;
+  --td-crane-sky-shade: #688298;
+  --td-crane-rose-shade: #B2817B;
+  --td-crane-size-ui: 11px;             /* day / UI: 10–12px nose to tail */
+  --td-crane-size-hero: 15px;           /* night hero, map, OG: 14–16px */
+  --td-crane-thread-width: 0.75px;
+  --td-crane-max: 5;                    /* on branches; then "+n". In list rows: 3 then "+n" */
+
+  /* ---------- branch geometry ---------- */
+  --td-branch-stroke: 1.5px;
+  --td-branch-stroke-mini: 1px;
+  --td-branch-stroke-active: 2px;       /* lineage highlight */
+  --td-branch-curve: 12px;              /* quarter-curve radius at a split (10–14) */
+
+  /* ---------- type ---------- */
+  --td-font-serif: "Fraunces", "Iowan Old Style", Georgia, serif;
+  --td-font-sans: "Source Sans 3", -apple-system, "Segoe UI", system-ui, sans-serif;
+  --td-weight-regular: 400;
+  --td-weight-semibold: 600;            /* sans labels + all Fraunces headings */
+  /* size / line-height pairs. Never below 13px. */
+  --td-text-display: 56px;   --td-lh-display: 1.02;  /* home hero, dish name (desktop) */
+  --td-text-h1: 44px;        --td-lh-h1: 1.06;       /* recipe title */
+  --td-text-h2: 30px;        --td-lh-h2: 1.15;       /* section: Branches, Ingredients */
+  --td-text-h3: 22px;        --td-lh-h3: 1.25;       /* country, card group */
+  --td-text-lede: 19px;      --td-lh-lede: 1.5;      /* one-line pitch, dish description */
+  --td-text-body: 17px;      --td-lh-body: 1.55;     /* steps, notes */
+  --td-text-ui: 15px;        --td-lh-ui: 1.4;        /* buttons, row titles, chips */
+  --td-text-small: 13px;     --td-lh-small: 1.4;     /* meta lines, legend: the floor */
+  --td-text-caps: 13px;      --td-tracking-caps: 0.08em; /* SMALL CAPS kickers, 600 */
+  --td-tracking-display: -0.015em;
+  /* phone (≤ 640px) overrides further down */
+
+  /* ---------- space (4px grid) ---------- */
+  --td-space-1: 4px;
+  --td-space-2: 8px;
+  --td-space-3: 12px;
+  --td-space-4: 16px;
+  --td-space-5: 20px;
+  --td-space-6: 24px;
+  --td-space-8: 32px;
+  --td-space-10: 40px;
+  --td-space-12: 48px;
+  --td-space-16: 64px;
+  --td-space-20: 80px;
+  --td-space-24: 96px;
+  --td-page-max: 1200px;                /* content width at 1440 */
+  --td-page-gutter: 40px;               /* 16px on phone */
+  --td-target: 44px;                    /* minimum touch target */
+
+  /* ---------- radii ---------- */
+  --td-radius-sm: 8px;                  /* small controls, list-row hover */
+  --td-radius-md: 12px;                 /* inputs, change cards */
+  --td-radius-lg: 16px;                 /* photo cards */
+  --td-radius-xl: 24px;                 /* night panels, hero band corners */
+  --td-radius-pill: 999px;              /* buttons, chips, segmented toggle */
+  --td-radius-icon: 27%;                /* app icon tile */
+
+  /* ---------- elevation (paper only: one soft shadow, never on night) ---------- */
+  --td-shadow-card: 0 1px 2px rgb(43 33 27 / 0.05), 0 8px 24px -12px rgb(43 33 27 / 0.12);
+  --td-shadow-pop: 0 12px 40px -12px rgb(43 33 27 / 0.22);
+
+  /* ---------- motion ---------- */
+  --td-ease: cubic-bezier(.2, .7, .2, 1);           /* light-up, crane drop, enter */
+  --td-ease-out: cubic-bezier(.16, 1, .3, 1);       /* hover, press */
+  --td-ease-sway: ease-in-out;
+  --td-dur-press: 120ms;
+  --td-dur-hover: 200ms;                /* lineage brighten on hover / focus */
+  --td-dur-bulb-on: 240ms;              /* bead → bulb switch-on (scale .35 → 1) */
+  --td-dur-glow-grow: 600ms;            /* glow radius grows to its new step after a cook */
+  --td-dur-crane-drop: 480ms;           /* new crane slides 12px down its thread and fades in */
+  --td-dur-lightup: 900ms;              /* root → tips light travel on enter (total) */
+  --td-stagger-lightup: 60ms;           /* tips switch on in family order */
+  --td-dur-sway: 6000ms;                /* cranes sway ±2°, de-phased */
+  --td-sway-angle: 2deg;
+  --td-dur-twinkle: 3200ms;             /* top tip opacity .85 ↔ 1 */
+  --td-dur-toast: 4000ms;               /* "You lit Rum tiramisu" note stays */
+
+  /* =====================================================================
+     semantic layer: DAY (default)
+     ===================================================================== */
+  --td-bg: var(--td-c-paper);
+  --td-surface: var(--td-c-card);
+  --td-surface-sunk: var(--td-c-paper-deep);
+  --td-text: var(--td-c-ink);
+  --td-text-muted: var(--td-c-muted);
+  --td-hairline: var(--td-c-line);
+  --td-branch: var(--td-c-branch);
+  --td-progress-track: #D8CBB8;         /* ring track behind the cook-progress arc */
+  --td-action: var(--td-c-accent);      /* primary button fill, lineage highlight, selected row path */
+  --td-on-action: var(--td-c-card);
+  --td-action-hover: #9F4723;
+  --td-link: var(--td-c-link);          /* text links; use this (not accent) for text on paper-deep */
+  --td-focus: var(--td-c-accent);
+  --td-selected: #F6E9DF;               /* "you are here" row: accent 12% on card */
+  --td-row-hover: var(--td-c-paper-deep);
+  --td-thread: #BDAC98;
+  --td-bead-fill: var(--td-c-paper);
+  --td-bead-ring: var(--td-c-branch);
+  --td-changed: var(--td-c-muted);      /* "was …" tag in ingredient lists: muted, outlined; never accent (accent = actions/links) */
+  --td-success: var(--td-c-herb);
+  --td-glow-1: var(--td-glow-day-1);
+  --td-glow-2: var(--td-glow-day-2);
+  --td-glow-3: var(--td-glow-day-3);
+  --td-glow-top: var(--td-glow-day-top);
+  --td-crane-size: var(--td-crane-size-ui);
+  color-scheme: light;
+}
+
+/* =====================================================================
+   semantic layer: NIGHT
+   ===================================================================== */
+[data-surface="night"] {
+  --td-bg: var(--td-c-night);
+  --td-surface: var(--td-c-night-raised);
+  --td-surface-sunk: var(--td-c-night);
+  --td-text: var(--td-c-night-ink);
+  --td-text-muted: var(--td-c-night-muted);
+  --td-hairline: var(--td-c-night-line);
+  --td-branch: var(--td-c-branch-night);
+  --td-progress-track: var(--td-c-night-line);
+  --td-action: var(--td-c-accent-night);
+  --td-on-action: var(--td-c-night);    /* dark text on the night accent: 6.37:1 */
+  --td-action-hover: #EA8E66;
+  --td-link: var(--td-c-accent-night);
+  --td-focus: var(--td-c-accent-night);
+  --td-selected: #2A1D16;               /* accent-night ~7% over night-raised */
+  --td-row-hover: #241D17;
+  --td-thread: #8A7766;
+  --td-bead-fill: var(--td-c-night);
+  --td-bead-ring: var(--td-c-branch-night);
+  --td-changed: var(--td-c-night-muted);
+  --td-success: #9AAE89;
+  --td-glow-1: var(--td-glow-night-1);
+  --td-glow-2: var(--td-glow-night-2);
+  --td-glow-3: var(--td-glow-night-3);
+  --td-glow-top: var(--td-glow-night-top);
+  --td-crane-size: var(--td-crane-size-hero);
+  color-scheme: dark;
+}
+
+[data-surface="day"] {
+  --td-bg: var(--td-c-paper);
+  --td-surface: var(--td-c-card);
+  --td-surface-sunk: var(--td-c-paper-deep);
+  --td-text: var(--td-c-ink);
+  --td-text-muted: var(--td-c-muted);
+  --td-hairline: var(--td-c-line);
+  --td-branch: var(--td-c-branch);
+  --td-progress-track: #D8CBB8;
+  --td-action: var(--td-c-accent);
+  --td-on-action: var(--td-c-card);
+  --td-action-hover: #9F4723;
+  --td-link: var(--td-c-link);
+  --td-focus: var(--td-c-accent);
+  --td-selected: #F6E9DF;
+  --td-row-hover: var(--td-c-paper-deep);
+  --td-thread: #BDAC98;
+  --td-bead-fill: var(--td-c-paper);
+  --td-bead-ring: var(--td-c-branch);
+  --td-changed: var(--td-c-muted);
+  --td-success: var(--td-c-herb);
+  --td-glow-1: var(--td-glow-day-1);
+  --td-glow-2: var(--td-glow-day-2);
+  --td-glow-3: var(--td-glow-day-3);
+  --td-glow-top: var(--td-glow-day-top);
+  --td-crane-size: var(--td-crane-size-ui);
+  color-scheme: light;
+}
+
+/* Dark mode = the night surface, unless the page pins day. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-surface="day"]) {
+    --td-bg: var(--td-c-night);
+    --td-surface: var(--td-c-night-raised);
+    --td-surface-sunk: var(--td-c-night);
+    --td-text: var(--td-c-night-ink);
+    --td-text-muted: var(--td-c-night-muted);
+    --td-hairline: var(--td-c-night-line);
+    --td-branch: var(--td-c-branch-night);
+    --td-progress-track: var(--td-c-night-line);
+    --td-action: var(--td-c-accent-night);
+    --td-on-action: var(--td-c-night);
+    --td-action-hover: #EA8E66;
+    --td-link: var(--td-c-accent-night);
+    --td-focus: var(--td-c-accent-night);
+    --td-selected: #2A1D16;
+    --td-row-hover: #241D17;
+    --td-thread: #8A7766;
+    --td-bead-fill: var(--td-c-night);
+    --td-bead-ring: var(--td-c-branch-night);
+    --td-changed: var(--td-c-night-muted);
+    --td-success: #9AAE89;
+    --td-glow-1: var(--td-glow-night-1);
+    --td-glow-2: var(--td-glow-night-2);
+    --td-glow-3: var(--td-glow-night-3);
+    --td-glow-top: var(--td-glow-night-top);
+    --td-crane-size: var(--td-crane-size-hero);
+    color-scheme: dark;
+  }
+}
+
+/* Phone */
+@media (max-width: 640px) {
+  :root {
+    --td-text-display: 40px;
+    --td-text-h1: 32px;
+    --td-text-h2: 26px;
+    --td-text-h3: 20px;
+    --td-text-lede: 17px;
+    --td-page-gutter: 16px;
+  }
+}
+
+/* Reduced motion: no light travel, no sway, no twinkle, no crane drop. The final lit state shows
+   at once; state changes (hover, a new cook) still happen, as instant swaps or a ≤120ms opacity fade. */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --td-dur-hover: 0ms;
+    --td-dur-bulb-on: 0ms;
+    --td-dur-glow-grow: 0ms;
+    --td-dur-crane-drop: 0ms;
+    --td-dur-lightup: 0ms;
+    --td-stagger-lightup: 0ms;
+    --td-dur-sway: 0ms;
+    --td-sway-angle: 0deg;
+    --td-dur-twinkle: 0ms;
+  }
+}
