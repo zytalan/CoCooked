@@ -1,0 +1,795 @@
+/**
+ * Family-tree renderer: turns a dish's versions (id + parentId) into a botanical-plate drawing.
+ *
+ * Rules it follows so the tree reads as a real tree:
+ * - Limbs taper and obey Leonardo's pipe rule: width^2.5 of a fork ≈ sum of its branches' width^2.5.
+ *   Width comes from lineage size (descendants), never from cooks.
+ * - Each version ends in its own tip. The tip's growth stage shows cooks:
+ *   bud (0 cooks) → blossom (1 to threshold-1) → fruit (ranked).
+ * - Layout grows upward from the original (the trunk). Every subtree owns a contiguous column range,
+ *   so branches never cross, and a small wobble seeded by the version id keeps each tree stable.
+ *
+ * Pure and dependency-free: the page, previews and share images all call the same code.
+ */
+
+export type TreeVersion = {
+  id: string;
+  parentId: string | null;
+  title: string;
+  cooks: number;
+  /** True once the version has enough cooks to be ranked. */
+  ranked?: boolean;
+  /** Average rating, shown on ranked versions' tags. */
+  score?: number | null;
+};
+
+export type Stage = "seed" | "bud" | "blossom" | "fruit";
+
+export type Tip = {
+  id: string;
+  title: string;
+  cooks: number;
+  score: number | null;
+  stage: Stage;
+  x: number;
+  y: number;
+  /** Direction the tip points, radians (0 = right, -PI/2 = up). */
+  angle: number;
+  /** Which side its hang tag goes. */
+  side: "left" | "right";
+  depth: number;
+  size: number;
+  parentId: string | null;
+};
+
+export type Limb = { d: string; light: string; hatch: string[]; width: number };
+
+export type TreeDrawing = {
+  viewBox: [number, number, number, number];
+  limbs: Limb[];
+  roots: Limb[];
+  collars: { x: number; y: number; r: number }[];
+  ground: { y: number; line: string; x0: number; x1: number; rootX: number };
+  tips: Tip[];
+  ghost: { x: number; y: number; angle: number; parentId: string; fromX: number; fromY: number } | null;
+  seedling: boolean;
+};
+
+export type TreeOptions = {
+  /** Cooks a version needs before it is ranked (config.ranking.needsCooksBelow). */
+  rankAt?: number;
+  /** Show a dashed "your twist" bud growing from this version. */
+  ghostOn?: string | null;
+  seed?: string;
+};
+
+// ---------------------------------------------------------------- helpers
+
+type P = { x: number; y: number };
+
+function hash(s: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+/** mulberry32: small, fast, deterministic. */
+function rng(seed: number) {
+  let a = seed || 1;
+  return () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+const n1 = (v: number) => (Math.round(v * 10) / 10).toString();
+
+function cubic(p0: P, p1: P, p2: P, p3: P, t: number): P {
+  const u = 1 - t;
+  return {
+    x: u * u * u * p0.x + 3 * u * u * t * p1.x + 3 * u * t * t * p2.x + t * t * t * p3.x,
+    y: u * u * u * p0.y + 3 * u * u * t * p1.y + 3 * u * t * t * p2.y + t * t * t * p3.y,
+  };
+}
+
+function tangent(p0: P, p1: P, p2: P, p3: P, t: number): P {
+  const u = 1 - t;
+  const x = 3 * u * u * (p1.x - p0.x) + 6 * u * t * (p2.x - p1.x) + 3 * t * t * (p3.x - p2.x);
+  const y = 3 * u * u * (p1.y - p0.y) + 6 * u * t * (p2.y - p1.y) + 3 * t * t * (p3.y - p2.y);
+  const l = Math.hypot(x, y) || 1;
+  return { x: x / l, y: y / l };
+}
+
+/** A tapered limb along a cubic: filled outline, a lit strip on the light side, pen hatching on the shade side. */
+function limb(
+  c: [P, P, P, P],
+  w0: number,
+  w1: number,
+  opts: { flare?: number; hatch?: boolean; steps?: number; rand: () => number },
+): Limb {
+  const steps = opts.steps ?? 24;
+  const rand = opts.rand;
+  const left: P[] = [];
+  const right: P[] = [];
+  const light: P[] = [];
+  const lightIn: P[] = [];
+  const hatch: string[] = [];
+  const phase = rand() * 6;
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    const p = cubic(...c, t);
+    const d = tangent(...c, t);
+    let w = w0 + (w1 - w0) * Math.pow(t, 0.85);
+    if (opts.flare && t < 0.22) w += opts.flare * Math.pow((0.22 - t) / 0.22, 2);
+    w *= 1 + 0.035 * Math.sin(t * 17 + phase);
+    const nx = -d.y;
+    const ny = d.x;
+    left.push({ x: p.x + (nx * w) / 2, y: p.y + (ny * w) / 2 });
+    right.push({ x: p.x - (nx * w) / 2, y: p.y - (ny * w) / 2 });
+    // light comes from the upper left: pick the normal that faces it
+    const s = nx * -0.6 + ny * -0.8 > 0 ? 1 : -1;
+    light.push({ x: p.x + nx * s * w * 0.4, y: p.y + ny * s * w * 0.4 });
+    lightIn.push({ x: p.x + nx * s * w * 0.08, y: p.y + ny * s * w * 0.08 });
+    if (opts.hatch && w > 6 && i % 2 === 1 && i < steps - 1) {
+      const a = { x: p.x - nx * s * w * 0.46, y: p.y - ny * s * w * 0.46 };
+      const len = w * (0.22 + 0.1 * Math.sin(i * 2.3 + phase));
+      const b = { x: a.x + nx * s * len + d.x * len * 0.5, y: a.y + ny * s * len + d.y * len * 0.5 };
+      hatch.push(`M${n1(a.x)} ${n1(a.y)}L${n1(b.x)} ${n1(b.y)}`);
+    }
+  }
+  const end = c[3];
+  const td = tangent(...c, 1);
+  const tip = { x: end.x + td.x * w1 * 0.45, y: end.y + td.y * w1 * 0.45 };
+  const path = (a: P[], b: P[], q?: P) =>
+    "M" +
+    a.map((p) => `${n1(p.x)} ${n1(p.y)}`).join("L") +
+    (q ? `Q${n1(q.x)} ${n1(q.y)} ` : "L") +
+    b
+      .slice()
+      .reverse()
+      .map((p) => `${n1(p.x)} ${n1(p.y)}`)
+      .join("L") +
+    "Z";
+  return { d: path(left, right, tip), light: path(light, lightIn), hatch, width: w0 };
+}
+
+// ---------------------------------------------------------------- layout
+
+type Node = TreeVersion & {
+  children: Node[];
+  size: number;
+  depth: number;
+  col: number;
+  x: number;
+  y: number;
+  w: number; // pipe-rule width in raw units
+  side: number; // -1 left, 1 right of its parent
+};
+
+const SLOT = 74; // column width
+const LEVEL = 92; // height per generation
+const TIP_W = 2.6;
+
+export function layoutFamilyTree(versions: TreeVersion[], options: TreeOptions = {}): TreeDrawing {
+  const rankAt = options.rankAt ?? 3;
+  const byId = new Map<string, Node>();
+  for (const v of versions)
+    byId.set(v.id, { ...v, children: [], size: 1, depth: 0, col: 0, x: 0, y: 0, w: TIP_W, side: 0 });
+  const roots: Node[] = [];
+  for (const n of byId.values()) {
+    const p = n.parentId ? byId.get(n.parentId) : undefined;
+    if (p) p.children.push(n);
+    else roots.push(n);
+  }
+  // Several originals grow from one root crown, like a multi-stemmed tree.
+  const crown: Node | null =
+    roots.length > 1
+      ? { id: "__crown", parentId: null, title: "", cooks: 0, children: roots, size: 0, depth: -1, col: 0, x: 0, y: 0, w: 0, side: 0 }
+      : null;
+  const top = crown ?? roots[0];
+  if (!top) throw new Error("layoutFamilyTree: no versions");
+
+  // sizes, depths, pipe-rule widths
+  const visit = (n: Node, depth: number) => {
+    n.depth = depth;
+    let sum = n === crown ? 0 : Math.pow(TIP_W, 2.5);
+    n.size = n === crown ? 0 : 1;
+    for (const c of n.children) {
+      visit(c, depth + 1);
+      n.size += c.size;
+      sum += Math.pow(c.w, 2.5);
+    }
+    n.w = Math.pow(sum, 1 / 2.5);
+  };
+  visit(top, crown ? -1 : 0);
+
+  // order children middle-out: the biggest subtree is the leader and stays central; then the small ones
+  // sit next to it on short limbs and the big side limbs reach outward, so lone buds never hang far out
+  const arrange = (n: Node) => {
+    const bySize = [...n.children].sort((a, b) => b.size - a.size || a.id.localeCompare(b.id));
+    const sorted = bySize.length ? [bySize[0], ...bySize.slice(1).reverse()] : bySize;
+    const out: Node[] = [];
+    sorted.forEach((c, i) => (i % 2 === 0 ? out.push(c) : out.unshift(c)));
+    n.children = out;
+    n.children.forEach(arrange);
+  };
+  arrange(top);
+
+  // columns: every subtree owns a contiguous range, so limbs never cross
+  let next = 0;
+  const place = (n: Node, side: number) => {
+    if (!n.children.length) {
+      n.col = next++;
+      return;
+    }
+    if (n.children.length === 1) {
+      // a chain zig-zags instead of standing in a straight pole
+      const c = n.children[0];
+      c.side = side;
+      place(c, -side);
+      n.col = c.col - side * 0.75;
+      return;
+    }
+    n.children.forEach((c, i) => {
+      c.side = i < (n.children.length - 1) / 2 ? -1 : i > (n.children.length - 1) / 2 ? 1 : 0;
+      place(c, c.side || (i % 2 ? 1 : -1));
+    });
+    const mid = (n.children[0].col + n.children[n.children.length - 1].col) / 2;
+    if (n.children.length === 2) {
+      // two limbs: the bigger one carries on as the leader, almost straight up
+      const [a, b] = n.children;
+      const lead = a.size >= b.size ? a : b;
+      n.col = lead.col * 0.7 + (lead === a ? b : a).col * 0.3;
+    } else n.col = mid;
+  };
+  place(top, rng(hash(options.seed ?? top.id))() > 0.5 ? 1 : -1);
+
+  const all = [...byId.values()];
+  const total = all.length;
+  const maxDepth = Math.max(...all.map((n) => n.depth));
+  const cols = Math.max(1, next);
+  const trunkH = total === 1 ? 70 : 96 + Math.min(80, cols * 6);
+  const groundY = trunkH + (maxDepth + 1) * LEVEL + 40;
+  // keep the crown about 1.5x as wide as it is tall, however many versions there are
+  const crownH = (maxDepth + 1) * LEVEL;
+  const slot = Math.max(16, Math.min(SLOT, (crownH * 1.5) / Math.max(1, cols - 1)));
+  const colX = (c: number) => (c - (cols - 1) / 2) * slot;
+  for (const n of all) {
+    const r = rng(hash(n.id));
+    n.x = colX(n.col) + (r() - 0.5) * slot * 0.22;
+    n.y = groundY - trunkH - n.depth * LEVEL - (r() - 0.5) * LEVEL * 0.22;
+  }
+  if (crown) {
+    crown.x = 0;
+    crown.y = groundY - trunkH * 0.55;
+  }
+
+  // drawn widths: keep the pipe-rule order, map to a sensible trunk size
+  const trunkTarget = total === 1 ? 5 : Math.min(42, 12 + 3.2 * Math.sqrt(total));
+  const tipDraw = total === 1 ? 3 : 3.4;
+  const k = top.w > TIP_W ? (trunkTarget - tipDraw) / (top.w - TIP_W) : 1;
+  const dw = (w: number) => tipDraw + (w - TIP_W) * k;
+
+  const limbs: Limb[] = [];
+  const collars: TreeDrawing["collars"] = [];
+  const tips: Tip[] = [];
+  const stageOf = (n: Node): Stage =>
+    n.ranked || n.cooks >= rankAt ? "fruit" : n.cooks > 0 ? "blossom" : total === 1 ? "seed" : "bud";
+
+  // trunk with root flare
+  const baseX = top.x * 0.3;
+  const tr = rng(hash(top.id + "trunk"));
+  const trunkTop: P = crown ? { x: crown.x, y: crown.y } : { x: top.x, y: top.y };
+  const trunkW = dw(top.w);
+  const trunkCurve: [P, P, P, P] = [
+    { x: baseX, y: groundY + 6 },
+    { x: baseX + (tr() - 0.5) * 18, y: groundY - trunkH * 0.35 },
+    { x: trunkTop.x + (tr() - 0.5) * 18, y: trunkTop.y + trunkH * 0.35 },
+    trunkTop,
+  ];
+
+  // Where each limb leaves its parent. The original's side limbs leave the trunk at different heights,
+  // the widest-reaching lowest, like a real crown; everything else forks at its parent's node.
+  const attach = new Map<string, P>();
+  if (!crown && top.children.length > 1) {
+    const leader = [...top.children].sort((a, b) => b.size - a.size || a.id.localeCompare(b.id))[0];
+    const others = top.children.filter((c) => c !== leader).sort((a, b) => Math.abs(b.x - top.x) - Math.abs(a.x - top.x));
+    others.forEach((c, i) => {
+      const f = 0.52 + (0.4 * i) / Math.max(1, others.length);
+      attach.set(c.id, cubic(...trunkCurve, f));
+    });
+  }
+  const from = (c: Node): P => attach.get(c.id) ?? byId.get(c.parentId ?? "") ?? crown ?? { x: 0, y: 0 };
+
+  // No limb leaves more than 65° from vertical: lift a subtree until its limb climbs steeply enough.
+  const TAN65 = Math.tan((65 * Math.PI) / 180);
+  const lift = (n: Node, dy: number) => {
+    n.y -= dy;
+    n.children.forEach((c) => lift(c, dy));
+  };
+  const cap = (n: Node) => {
+    for (const c of n.children) {
+      const a = from(c);
+      const need = Math.abs(c.x - a.x) / TAN65;
+      if (a.y - c.y < need) lift(c, need - (a.y - c.y));
+      cap(c);
+    }
+  };
+  cap(top);
+
+  limbs.push(limb(trunkCurve, trunkW * 1.22, trunkW, { flare: trunkW * 0.9, hatch: true, rand: tr }));
+
+  // surface roots: they taper and dive under the soil
+  const roots_: Limb[] = [];
+  const rr = rng(hash(top.id + "roots"));
+  const rootCount = total === 1 ? 2 : 5;
+  for (let i = 0; i < rootCount; i++) {
+    const side = i % 2 === 0 ? -1 : 1;
+    const spread = (1.2 + rr() * 1.6) * Math.max(trunkW, 8);
+    const start = { x: baseX + side * trunkW * 0.2, y: groundY - Math.max(3, trunkW * 0.35) };
+    const end = { x: baseX + side * (trunkW * 0.7 + spread * 1.4), y: groundY + 16 + rr() * 14 };
+    roots_.push(
+      limb([start, { x: start.x + side * spread * 0.55, y: groundY + 1 }, { x: end.x - side * spread * 0.35, y: end.y - 8 }, end], Math.max(3.5, trunkW * 0.62), 0.6, {
+        rand: rr,
+        steps: 14,
+      }),
+    );
+  }
+
+  // limbs between versions, leader spurs, tips
+  const grow = (n: Node) => {
+    const r = rng(hash(n.id + "limb"));
+    const w = dw(n.w);
+    if (n !== crown) collars.push({ x: n.x, y: n.y, r: w * 0.52 });
+    for (const c of n.children) {
+      const cw = dw(c.w);
+      const a = from(c);
+      const to = { x: c.x, y: c.y };
+      const dx = to.x - a.x;
+      const rise = Math.max(1, a.y - to.y);
+      const chord = Math.hypot(dx, rise);
+      // leave at the chord's angle (never flatter than 65°), then turn up toward the light
+      const ang = Math.min(Math.atan2(Math.abs(dx), rise) * 1.08, (65 * Math.PI) / 180);
+      const s = dx >= 0 ? 1 : -1;
+      const curve: [P, P, P, P] = [
+        a,
+        { x: a.x + s * Math.sin(ang) * chord * 0.4 + (r() - 0.5) * 8, y: a.y - Math.cos(ang) * chord * 0.4 },
+        { x: to.x - dx * 0.08 + (r() - 0.5) * 8, y: to.y + rise * 0.38 },
+        to,
+      ];
+      const start = attach.has(c.id) ? Math.min(trunkW * 0.8, cw * 1.25) : Math.min(w * 0.94, cw * 1.18);
+      limbs.push(limb(curve, start, cw, { hatch: true, rand: r, flare: cw * 0.55 }));
+      if (attach.has(c.id)) collars.push({ x: a.x, y: a.y, r: start * 0.6 });
+      grow(c);
+    }
+    if (n === crown) return;
+    // tip: leaves end at their own point; forks send up a short leader that carries their bud
+    let tipPos: P = { x: n.x, y: n.y };
+    let angle = -Math.PI / 2;
+    if (n.children.length) {
+      const lean = n.children.length === 1 ? -n.children[0].side * 0.55 : (r() - 0.5) * 0.35;
+      angle = -Math.PI / 2 + lean;
+      const len = LEVEL * 0.42;
+      const end = { x: n.x + Math.cos(angle) * len, y: n.y + Math.sin(angle) * len };
+      limbs.push(
+        limb([{ x: n.x, y: n.y }, { x: n.x + Math.cos(angle) * len * 0.3, y: n.y - len * 0.4 }, { x: end.x, y: end.y + len * 0.2 }, end], tipDraw * 1.25, tipDraw * 0.7, {
+          rand: r,
+          steps: 10,
+        }),
+      );
+      tipPos = end;
+    } else if (n.parentId || crown) {
+      const p = from(n);
+      angle = Math.atan2(n.y - p.y, (n.x - p.x) * 0.35) * 0.4 + (-Math.PI / 2) * 0.6;
+    }
+    tips.push({
+      id: n.id,
+      title: n.title,
+      cooks: n.cooks,
+      score: n.score ?? null,
+      stage: stageOf(n),
+      x: tipPos.x,
+      y: tipPos.y,
+      angle,
+      side: tipPos.x < baseX - 4 ? "left" : tipPos.x > baseX + 4 ? "right" : n.side < 0 ? "left" : "right",
+      depth: n.depth,
+      size: n.size,
+      parentId: n.parentId,
+    });
+  };
+  grow(top);
+
+  // ghost bud for "your twist"
+  let ghost: TreeDrawing["ghost"] = null;
+  const g = options.ghostOn ? byId.get(options.ghostOn) : null;
+  if (g) {
+    const tip = tips.find((t) => t.id === g.id)!;
+    // grow inward, toward the trunk, so it never sits on the version's own tag
+    const s = tip.side === "left" ? 1 : -1;
+    const ang = -Math.PI / 2 + s * 0.7;
+    ghost = { x: tip.x + Math.cos(ang) * 30, y: tip.y + Math.sin(ang) * 30, angle: ang, parentId: g.id, fromX: tip.x, fromY: tip.y };
+  }
+
+  // ground line, hand-drawn
+  const span = Math.max(trunkW * 6, cols * slot * 0.42, 140);
+  const gr = rng(hash(top.id + "ground"));
+  let line = `M${n1(baseX - span)} ${n1(groundY + 1)}`;
+  // a low mound around the trunk that sinks away at the ends
+  for (let x = baseX - span + 18; x <= baseX + span; x += 18)
+    line += `L${n1(x)} ${n1(groundY + 6 * Math.pow((x - baseX) / span, 2) + (gr() - 0.5) * 2.2)}`;
+
+  // bounds
+  const xs = [...tips.map((t) => t.x), baseX - span, baseX + span, ...all.map((n) => n.x)];
+  const ys = [...tips.map((t) => t.y), groundY + 60];
+  const minX = Math.min(...xs) - 40;
+  const maxX = Math.max(...xs) + 40;
+  const minY = Math.min(...ys) - 44;
+  const maxY = Math.max(...ys);
+  return {
+    viewBox: [minX, minY, maxX - minX, maxY - minY],
+    limbs,
+    roots: roots_,
+    collars,
+    ground: { y: groundY, line, x0: baseX - span, x1: baseX + span, rootX: baseX },
+    tips,
+    ghost,
+    seedling: total === 1,
+  };
+}
+
+// ---------------------------------------------------------------- drawing
+
+export const TREE_INK = {
+  ink: "#3B2A1E",
+  bark: "#6B4F3A",
+  barkEdge: "#4A3628",
+  barkLight: "#A88765",
+  leaf: "#7E9F4E",
+  leafDark: "#4E6B3A",
+  bud: "#B7C98A",
+  budDark: "#7D9550",
+  fruit: "#C8582B",
+  fruitLight: "#E8946A",
+  soil: "#C9B79A",
+  petal: "#FFF4DC",
+  eye: "#F2C14E",
+};
+
+const C = TREE_INK;
+
+function rot(x: number, y: number, a: number, px: number, py: number) {
+  return { x: x + px * Math.cos(a) - py * Math.sin(a), y: y + px * Math.sin(a) + py * Math.cos(a) };
+}
+
+/** A leaf as a botanical drawing: ink outline, wash, one darker half, midrib. */
+export function leafSvg(x: number, y: number, a: number, len: number): string {
+  const w = len * 0.4;
+  const P = (px: number, py: number) => {
+    const p = rot(x, y, a, px, py);
+    return `${n1(p.x)} ${n1(p.y)}`;
+  };
+  const outline = `M${P(0, 0)}C${P(len * 0.3, -w)} ${P(len * 0.75, -w * 0.75)} ${P(len, 0)}C${P(len * 0.75, w * 0.75)} ${P(len * 0.3, w)} ${P(0, 0)}Z`;
+  const half = `M${P(0, 0)}C${P(len * 0.3, w)} ${P(len * 0.75, w * 0.75)} ${P(len, 0)}Z`;
+  return (
+    `<path d="${outline}" fill="${C.leaf}" fill-opacity=".85"/>` +
+    `<path d="${half}" fill="${C.leafDark}" fill-opacity=".35"/>` +
+    `<path d="${outline}" fill="none" stroke="${C.ink}" stroke-width=".9"/>` +
+    `<path d="M${P(0, 0)}L${P(len * 0.9, 0)}" stroke="${C.ink}" stroke-width=".6" stroke-opacity=".7"/>`
+  );
+}
+
+
+/** Five cream petals round a butter-yellow eye: a version that is being cooked but isn't ranked yet. */
+export function blossomSvg(x: number, y: number, r = 7.5): string {
+  let petals = "";
+  for (let i = 0; i < 5; i++) {
+    const a = (i / 5) * Math.PI * 2 - Math.PI / 2;
+    const px = x + Math.cos(a) * r * 0.62;
+    const py = y + Math.sin(a) * r * 0.62;
+    petals += `<ellipse cx="${n1(px)}" cy="${n1(py)}" rx="${n1(r * 0.5)}" ry="${n1(r * 0.36)}" transform="rotate(${n1((a * 180) / Math.PI)} ${n1(px)} ${n1(py)})" fill="${C.petal}" stroke="${C.ink}" stroke-width=".8"/>`;
+  }
+  return petals + `<circle cx="${n1(x)}" cy="${n1(y)}" r="${n1(r * 0.3)}" fill="${C.eye}" stroke="${C.ink}" stroke-width=".7"/>`;
+}
+
+/** The growth stage at a tip. */
+export function stageSvg(t: { x: number; y: number; angle: number; stage: Stage }): string {
+  const { x, y, angle: a, stage } = t;
+  if (stage === "fruit") {
+    // the fruit hangs straight down from its spur on a short stalk, a leaf beside it
+    const fx = x + Math.cos(a) * 3;
+    const fy = y + 15;
+    return (
+      leafSvg(x, y, a - 0.95, 15) +
+      `<path d="M${n1(x)} ${n1(y)}Q${n1(x + 3)} ${n1(y + 3)} ${n1(fx)} ${n1(fy - 9)}" fill="none" stroke="${C.ink}" stroke-width="1.1"/>` +
+      `<circle cx="${n1(fx)}" cy="${n1(fy)}" r="9.5" fill="${C.fruit}" fill-opacity=".92"/>` +
+      `<ellipse cx="${n1(fx - 3)}" cy="${n1(fy - 3)}" rx="3.2" ry="2.2" fill="${C.fruitLight}" fill-opacity=".8"/>` +
+      `<circle cx="${n1(fx)}" cy="${n1(fy)}" r="9.5" fill="none" stroke="${C.ink}" stroke-width="1"/>`
+    );
+  }
+  if (stage === "blossom") {
+    const b = rot(x, y, a, 7, 0);
+    return leafSvg(x, y, a - 0.9, 15) + leafSvg(x, y, a + 0.85, 13) + blossomSvg(b.x, b.y);
+  }
+  if (stage === "seed") {
+    // a seedling: two seed leaves and a bud
+    return leafSvg(x, y + 4, a - 1.15, 20) + leafSvg(x, y + 4, a + 1.15, 20) + budSvg(x, y, a, 1);
+  }
+  return budSvg(x, y, a, 1);
+}
+
+export function budSvg(x: number, y: number, a: number, scale: number, ghost = false): string {
+  const L = 15 * scale;
+  const W = 5.2 * scale;
+  const P = (px: number, py: number) => {
+    const p = rot(x, y, a, px, py);
+    return `${n1(p.x)} ${n1(p.y)}`;
+  };
+  const outline = `M${P(-1, -W * 0.6)}C${P(L * 0.35, -W * 1.25)} ${P(L * 0.8, -W * 0.55)} ${P(L, 0)}C${P(L * 0.8, W * 0.55)} ${P(L * 0.35, W * 1.25)} ${P(-1, W * 0.6)}Z`;
+  if (ghost) return `<path d="${outline}" fill="#FFFDF8" stroke="${C.fruit}" stroke-width="1.3" stroke-dasharray="3 3"/>`;
+  const scale1 = `M${P(L * 0.12, -W * 0.9)}Q${P(L * 0.5, -W * 0.2)} ${P(L * 0.95, 0)}`;
+  const scale2 = `M${P(L * 0.05, W * 0.85)}Q${P(L * 0.45, W * 0.5)} ${P(L * 0.7, W * 0.25)}`;
+  return (
+    `<path d="${outline}" fill="${C.bud}" fill-opacity=".95"/>` +
+    `<path d="M${P(-1, W * 0.6)}C${P(L * 0.35, W * 1.25)} ${P(L * 0.8, W * 0.55)} ${P(L, 0)}L${P(-1, 0)}Z" fill="${C.budDark}" fill-opacity=".45"/>` +
+    `<path d="${outline}" fill="none" stroke="${C.ink}" stroke-width="1"/>` +
+    `<path d="${scale1}" fill="none" stroke="${C.ink}" stroke-width=".7" stroke-opacity=".8"/>` +
+    `<path d="${scale2}" fill="none" stroke="${C.ink}" stroke-width=".7" stroke-opacity=".6"/>`
+  );
+}
+
+/** The wood, roots and ground as one SVG fragment (no tags, no links). `id` keeps gradient ids unique per page. */
+export function treeArtSvg(d: TreeDrawing, opts: { soilLabel?: string; id?: string } = {}): string {
+  const id = opts.id ?? "td";
+  const wood = (l: Limb) =>
+    `<path d="${l.d}" fill="${C.bark}"/>` +
+    `<path d="${l.light}" fill="${C.barkLight}" fill-opacity=".55"/>` +
+    (l.hatch.length ? `<path d="${l.hatch.join("")}" stroke="${C.barkEdge}" stroke-width=".8" stroke-linecap="round" fill="none" stroke-opacity=".8"/>` : "");
+  const outline = (l: Limb) => `<path d="${l.d}" fill="none" stroke="${C.barkEdge}" stroke-width="1.15" stroke-linejoin="round"/>`;
+  const g = d.ground;
+  const span = (g.x1 - g.x0) / 2;
+  return [
+    `<defs>` +
+      // soil: a wash that is strongest at the trunk and fades out sideways and downward
+      `<radialGradient id="${id}-soil"><stop offset="0" stop-color="${C.soil}" stop-opacity=".85"/><stop offset=".65" stop-color="${C.soil}" stop-opacity=".35"/><stop offset="1" stop-color="${C.soil}" stop-opacity="0"/></radialGradient>` +
+      `<linearGradient id="${id}-line" x1="${n1(g.x0)}" x2="${n1(g.x1)}" y1="0" y2="0" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="${C.ink}" stop-opacity="0"/><stop offset=".22" stop-color="${C.ink}" stop-opacity="1"/><stop offset=".78" stop-color="${C.ink}" stop-opacity="1"/><stop offset="1" stop-color="${C.ink}" stop-opacity="0"/></linearGradient>` +
+      // roots fade out as they go under the soil
+      `<linearGradient id="${id}-rootfade" x1="0" x2="0" y1="${n1(g.y - 4)}" y2="${n1(g.y + 30)}" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#000"/></linearGradient>` +
+      `<mask id="${id}-roots" maskUnits="userSpaceOnUse" x="${n1(g.x0 - 50)}" y="${n1(g.y - 60)}" width="${n1(span * 2 + 100)}" height="140"><rect x="${n1(g.x0 - 50)}" y="${n1(g.y - 60)}" width="${n1(span * 2 + 100)}" height="140" fill="url(#${id}-rootfade)"/></mask>` +
+      `</defs>`,
+    `<ellipse cx="${n1(g.rootX)}" cy="${n1(g.y + 10)}" rx="${n1(span)}" ry="${n1(Math.min(34, span * 0.16))}" fill="url(#${id}-soil)"/>`,
+    `<g mask="url(#${id}-roots)">${d.roots.map(outline).join("")}${d.roots.map(wood).join("")}</g>`,
+    `<path d="${g.line}" fill="none" stroke="url(#${id}-line)" stroke-width="1.1" stroke-linecap="round"/>`,
+    // outlines first, then fills on top hide the inner overlaps: limbs merge into one piece of wood
+    d.limbs.map(outline).join(""),
+    d.limbs.map((l) => `<path d="${l.d}" fill="${C.bark}"/>`).join("") +
+      d.collars.map((c) => `<circle cx="${n1(c.x)}" cy="${n1(c.y)}" r="${n1(c.r)}" fill="${C.bark}"/>`).join(""),
+    d.limbs.map((l) => `<path d="${l.light}" fill="${C.barkLight}" fill-opacity=".5"/>`).join(""),
+    d.limbs.map((l) => (l.hatch.length ? `<path d="${l.hatch.join("")}" stroke="${C.barkEdge}" stroke-width=".8" stroke-linecap="round" fill="none" stroke-opacity=".75"/>` : "")).join(""),
+    d.tips.map(stageSvg).join(""),
+    opts.soilLabel
+      ? `<text x="${n1(g.rootX)}" y="${n1(g.y + 34)}" text-anchor="middle" font-family="Caveat, cursive" font-size="20" fill="${C.barkEdge}">${escapeXml(opts.soilLabel)}</text>`
+      : "",
+  ].join("");
+}
+
+export function escapeXml(s: string): string {
+  return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+}
+
+/** The short line under a version's name: what stage it is at and what it still needs. */
+export function stageLabel(t: { stage: Stage; cooks: number; score?: number | null }, rankAt = 3): string {
+  if (t.stage === "fruit") return t.score != null ? `★ ${t.score.toFixed(1)} · ${t.cooks} cooks` : `Ranked · ${t.cooks} cooks`;
+  if (t.stage === "blossom") return `${t.cooks} cook${t.cooks === 1 ? "" : "s"} · needs ${Math.max(1, rankAt - t.cooks)} more`;
+  return `New · needs ${rankAt} cooks`;
+}
+
+/** Splits a title into at most two lines of about `max` characters. */
+export function wrapTitle(title: string, max: number): string[] {
+  if (title.length <= max) return [title];
+  const words = title.split(" ");
+  let a = "";
+  let i = 0;
+  while (i < words.length && (a + " " + words[i]).trim().length <= max) a = (a + " " + words[i++]).trim();
+  if (!a) return [title.slice(0, max - 1) + "…"];
+  let b = words.slice(i).join(" ");
+  if (b.length > max + 4) b = b.slice(0, max + 3).trimEnd() + "…";
+  return [a, b];
+}
+
+// ---------------------------------------------------------------- labels
+
+export type PlacedTag = {
+  tip: Tip;
+  mode: "card" | "plain" | "inline";
+  lines: string[];
+  meta: string;
+  /** Top-left corner and size of the tag. */
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  side: "left" | "right";
+  /** Leader line from the tip to the tag (card mode only). */
+  leader: string | null;
+};
+
+/**
+ * Where version names go.
+ * - Up to `maxCards` versions (12): a column of hang tags each side of the crown, sorted by tip height,
+ *   joined by straight leaders, so lines never cross.
+ * - More than that: no cards. The top `inline` fruit (5) get a small name beside them; the rest show on hover/focus.
+ * - `compact` (phones): every version up to `maxCards` gets a small inline name instead of a card.
+ */
+export function layoutTags(d: TreeDrawing, o: { maxCards?: number; inline?: number; compact?: boolean; rankAt?: number } = {}): PlacedTag[] {
+  const maxCards = o.maxCards ?? 12;
+  const rankAt = o.rankAt ?? 3;
+  const tips = d.tips;
+  const crownMin = Math.min(...tips.map((t) => t.x), d.ground.rootX) - 26;
+  const crownMax = Math.max(...tips.map((t) => t.x), d.ground.rootX) + 26;
+  const out: PlacedTag[] = [];
+
+  if (tips.length <= maxCards) {
+    // phones: the same columns as plain text, narrower, no card
+    const plain = !!o.compact;
+    for (const side of ["left", "right"] as const) {
+      let bottom = -Infinity;
+      let i = 0;
+      for (const t of tips.filter((t) => t.side === side).sort((a, b) => a.y - b.y)) {
+        i++;
+        const lines = wrapTitle(t.title, plain ? 17 : 26);
+        const meta = stageLabel(t, rankAt);
+        const w = Math.max(...lines.map((l) => l.length * (plain ? 6.6 : 7.1)), meta.length * 5.9) + (plain ? 28 : 44);
+        const h = 14 + lines.length * 16 + 16;
+        const y = Math.max(t.y - h / 2, bottom + 10);
+        bottom = y + h;
+        const s = side === "left" ? -1 : 1;
+        const edge = side === "left" ? crownMin + (plain ? 10 : 0) : crownMax - (plain ? 10 : 0);
+        const x = side === "left" ? edge - w : edge;
+        const cy = y + h / 2;
+        const from = t.x + s * 12;
+        // straight along the tip's height; a tag that had to move down gets a right-angled elbow, and lower
+        // tags turn further in, so no two leaders ever cross
+        const turn = s > 0 ? Math.max(edge - (6 + 9 * i), from + 6) : Math.min(edge + 6 + 9 * i, from - 6);
+        const leader = Math.abs(cy - t.y) < 1 ? `M${n1(from)} ${n1(t.y)}H${n1(edge)}` : `M${n1(from)} ${n1(t.y)}H${n1(turn)}V${n1(cy)}H${n1(edge)}`;
+        out.push({ tip: t, mode: plain ? "plain" : "card", lines, meta, x, y, w, h, side, leader });
+      }
+    }
+    return out;
+  }
+
+  const chosen = tips
+        .filter((t) => t.stage === "fruit")
+        .sort((a, b) => (b.score ?? 0) - (a.score ?? 0) || b.cooks - a.cooks)
+        .slice(0, o.inline ?? 5);
+  const placed: PlacedTag[] = [];
+  for (const t of [...chosen].sort((a, b) => a.y - b.y)) {
+    const lines = wrapTitle(t.title, o.compact ? 16 : 20);
+    const meta = stageLabel(t, rankAt);
+    const w = Math.max(...lines.map((l) => l.length * 6.4), meta.length * 5.6);
+    const h = lines.length * 14 + 14;
+    const s = t.side === "left" ? -1 : 1;
+    const x = s > 0 ? t.x + 16 : t.x - 16 - w;
+    let y = t.y + (t.stage === "fruit" ? 6 : -8);
+    // step down past other names and other versions' tips until the name sits in clear space
+    const hit = () =>
+      placed.some((p) => p.x < x + w && x < p.x + p.w && p.y < y + h && y < p.y + p.h) ||
+      tips.some((q) => q !== t && q.x + 12 > x && q.x - 12 < x + w && q.y + 26 > y && q.y - 12 < y + h);
+    for (let i = 0; i < 8 && hit(); i++) y += 10;
+    const tag: PlacedTag = { tip: t, mode: "inline", lines, meta, x, y, w, h, side: t.side, leader: null };
+    placed.push(tag);
+  }
+  return placed;
+}
+
+// ---------------------------------------------------------------- the whole picture
+
+export type TreeSvgOptions = {
+  /** Dish name, for the accessible title and summary. */
+  dish: string;
+  hrefFor: (versionId: string) => string;
+  /** Where "+ Twist this" goes, for the ghost bud. */
+  twistHref?: (versionId: string) => string;
+  soilLabel?: string;
+  id?: string;
+  compact?: boolean;
+  rankAt?: number;
+  /** Width in px to render at; the height follows. */
+  width?: number;
+  /** Always show the ghost bud (for previews); normally it appears on hover or focus. */
+  showGhost?: boolean;
+};
+
+/** One accessible SVG: the drawing, every version as a link with a focus ring, its tag, and the ghost bud. */
+export function treeSvg(d: TreeDrawing, o: TreeSvgOptions): string {
+  const id = o.id ?? "td";
+  const rankAt = o.rankAt ?? 3;
+  const tags = layoutTags(d, { compact: o.compact, rankAt });
+  const tagOf = new Map(tags.map((t) => [t.tip.id, t]));
+  const [vx, vy, vw, vh] = d.viewBox;
+  const minX = Math.min(vx, ...tags.map((t) => t.x - 8));
+  const maxX = Math.max(vx + vw, ...tags.map((t) => t.x + t.w + 8));
+  const maxY = Math.max(vy + vh, ...tags.map((t) => t.y + t.h + 8));
+  const W = maxX - minX;
+  const H = maxY - vy;
+  const ranked = d.tips.filter((t) => t.stage === "fruit").length;
+  const root = d.tips.find((t) => t.parentId === null);
+  const summary =
+    `${d.tips.length} version${d.tips.length === 1 ? "" : "s"} of ${o.dish}` +
+    (root && d.tips.length > 1 ? `, all grown from ${root.title}` : "") +
+    `. ${ranked} ranked, ${d.tips.length - ranked} still need${d.tips.length - ranked === 1 ? "s" : ""} cooks.`;
+
+  const glyph = (t: Tip, x: number, y: number) =>
+    t.stage === "fruit"
+      ? `<circle cx="${n1(x)}" cy="${n1(y)}" r="5" fill="${C.fruit}" stroke="${C.ink}" stroke-width=".8"/>`
+      : t.stage === "blossom"
+        ? blossomSvg(x, y, 5.5)
+        : budSvg(x, y + 6, -Math.PI / 2, 0.7);
+
+  const links = d.tips
+    .map((t) => {
+      const tag = tagOf.get(t.id);
+      const label = `${t.title}: ${stageLabel(t, rankAt)}`;
+      let tagSvg = "";
+      if (tag?.mode === "card" || tag?.mode === "plain") {
+        const card = tag.mode === "card";
+        tagSvg =
+          `<path d="${tag.leader}" fill="none" stroke="${C.ink}" stroke-width=".8" stroke-opacity=".7"/>` +
+          `<circle cx="${n1(t.x + (tag.side === "left" ? -12 : 12))}" cy="${n1(t.y)}" r="1.8" fill="${C.ink}"/>` +
+          `<rect class="td-tagbox" x="${n1(tag.x)}" y="${n1(tag.y)}" width="${n1(tag.w)}" height="${n1(tag.h)}" rx="7" fill="${card ? "#FFFDF8" : "#FBF6EC"}" stroke="${C.ink}" stroke-width="${card ? ".9" : "0"}"/>` +
+          glyph(t, tag.x + 16, tag.y + 18) +
+          tag.lines.map((l, i) => `<text x="${n1(tag.x + 30)}" y="${n1(tag.y + 22 + i * 16)}" class="td-name">${escapeXml(l)}</text>`).join("") +
+          `<text x="${n1(tag.x + 30)}" y="${n1(tag.y + 22 + tag.lines.length * 16)}" class="td-meta">${escapeXml(tag.meta)}</text>`;
+      } else if (tag) {
+        const anchor = tag.side === "left" ? "end" : "start";
+        const tx = tag.side === "left" ? tag.x + tag.w : tag.x;
+        tagSvg =
+          tag.lines.map((l, i) => `<text x="${n1(tx)}" y="${n1(tag.y + 12 + i * 14)}" text-anchor="${anchor}" class="td-name td-halo td-small">${escapeXml(l)}</text>`).join("") +
+          `<text x="${n1(tx)}" y="${n1(tag.y + 12 + tag.lines.length * 14)}" text-anchor="${anchor}" class="td-meta td-halo">${escapeXml(tag.meta)}</text>`;
+      }
+      const ry = t.stage === "fruit" ? t.y + 8 : t.y;
+      return (
+        `<a class="td-tip" href="${escapeXml(o.hrefFor(t.id))}" aria-label="${escapeXml(label)}">` +
+        `<circle cx="${n1(t.x)}" cy="${n1(ry)}" r="20" fill="transparent"/>` +
+        `<circle class="td-ring" cx="${n1(t.x)}" cy="${n1(ry)}" r="17" fill="none"/>` +
+        tagSvg +
+        `<title>${escapeXml(label)}</title></a>`
+      );
+    })
+    .join("");
+
+  const gh = d.ghost;
+  const ghost =
+    gh && o.twistHref
+      ? `<a class="td-ghost${o.showGhost ? " td-show" : ""}" href="${escapeXml(o.twistHref(gh.parentId))}" aria-label="Twist this version">` +
+        `<path d="M${n1(gh.fromX)} ${n1(gh.fromY)}Q${n1((gh.fromX + gh.x) / 2)} ${n1(gh.fromY - 3)} ${n1(gh.x)} ${n1(gh.y)}" fill="none" stroke="${C.bark}" stroke-width="2" stroke-linecap="round"/>` +
+        budSvg(gh.x, gh.y, gh.angle, 1.05, true) +
+        `<text x="${n1(gh.x + (gh.x < gh.fromX ? -10 : 10))}" y="${n1(gh.y - 10)}" text-anchor="${gh.x < gh.fromX ? "end" : "start"}" class="td-twist td-halo">+ Twist this</text></a>`
+      : "";
+
+  const css =
+    `.td-name{font-family:var(--font-fraunces),Fraunces,Georgia,serif;font-size:13px;font-weight:600;fill:#2B211B}` +
+    `.td-small{font-size:12px}` +
+    `.td-meta{font-family:var(--font-source-sans),"Source Sans 3",system-ui,sans-serif;font-size:11px;fill:#6B5D52}` +
+    `.td-twist{font-family:Caveat,cursive;font-size:19px;fill:#8F3E1D}` +
+    `.td-halo{paint-order:stroke;stroke:#FBF6EC;stroke-width:4px;stroke-linejoin:round}` +
+    `.td-tip{cursor:pointer;outline:none}.td-ring{stroke:#8F3E1D;stroke-width:2.5;opacity:0}` +
+    `.td-tip:focus-visible .td-ring,.td-tip:hover .td-ring{opacity:1}.td-tip:hover .td-tagbox,.td-tip:focus-visible .td-tagbox{stroke:#B4532A;stroke-width:1.6}` +
+    `.td-ghost{opacity:0;transition:opacity .2s;outline:none}.td-ghost.td-show,#${id}:hover .td-ghost,#${id}:focus-within .td-ghost{opacity:1}` +
+    `@media (prefers-reduced-motion:reduce){.td-ghost{transition:none}}`;
+
+  const width = o.width ?? W;
+  return (
+    `<svg xmlns="http://www.w3.org/2000/svg" id="${id}" role="group" aria-labelledby="${id}-t ${id}-d" viewBox="${n1(minX)} ${n1(vy)} ${n1(W)} ${n1(H)}" width="${n1(width)}" height="${n1((width * H) / W)}">` +
+    `<title id="${id}-t">Family tree of ${escapeXml(o.dish)}</title><desc id="${id}-d">${escapeXml(summary)}</desc>` +
+    `<style>${css}</style>` +
+    `<g aria-hidden="true">${treeArtSvg(d, { soilLabel: o.soilLabel, id })}</g>` +
+    links +
+    ghost +
+    `</svg>`
+  );
+}

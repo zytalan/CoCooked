@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Design and planning archive (mockup generators, not app code):
+    "docs/**",
   ]),
 ]);
 

@@ -2,7 +2,9 @@
 
 A recipe site where every dish is a family tree of variants: anyone can fork a recipe, change it, and only people who actually cooked a version get to rank it.
 
-Status: Stage 1 in progress. Spec: [`docs/stage-1-mvp-spec.md`](docs/stage-1-mvp-spec.md).
+Live at https://twistdish.vercel.app. **Where things stand, what's next and the design status: [`docs/STATUS.md`](docs/STATUS.md).**
+
+Docs: [roadmap](docs/product/roadmap.md) · [PRD](docs/product/PRD.md) · [feature spec](docs/stage-1-mvp-spec.md) · [design archive](docs/design/README.md) · [deploy](docs/deploy.md)
 
 ## Run it
 
