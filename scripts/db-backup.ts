@@ -11,7 +11,7 @@ async function main() {
   const url = process.env.DATABASE_SETUP_URL ?? process.env.DATABASE_URL;
   const db = url ? await createPgDb(url, 1) : await createPgliteDb(path.join(process.cwd(), ".data", "pglite"));
   const backup = await exportAll(db);
-  const name = `cocooked-${backup.created_at.slice(0, 19).replace(/:/g, "-")}Z.json.gz`;
+  const name = `twistdish-${backup.created_at.slice(0, 19).replace(/:/g, "-")}Z.json.gz`;
   fs.writeFileSync(name, encodeBackup(backup));
   const rows = Object.values(backup.tables).reduce((n, t) => n + t.length, 0);
   console.log(`db:backup: wrote ${name} (${rows} rows)`);

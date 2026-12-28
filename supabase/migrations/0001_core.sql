@@ -1,4 +1,4 @@
--- CoCooked Stage 1 core schema (spec §5).
+-- TwistDish (then named CoCooked) Stage 1 core schema (spec §5).
 -- Plain Postgres so it runs on Supabase and on embedded PGlite for local dev.
 -- Not yet included (later PRs): comments, follows, challenges, substitutions,
 -- reports, events, storage buckets, RLS policies, Supabase Auth link.

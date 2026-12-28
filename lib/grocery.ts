@@ -90,4 +90,6 @@ export function listAsText(list: GroceryItem[]): string {
     .join("\n\n");
 }
 
-export const STORAGE_KEY = "cocooked:grocery";
+export const STORAGE_KEY = "twistdish:grocery";
+/** The key used before the rename; a list saved under it is moved to STORAGE_KEY on first read. */
+export const LEGACY_STORAGE_KEY = "cocooked:grocery";

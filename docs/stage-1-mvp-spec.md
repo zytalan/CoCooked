@@ -1,9 +1,9 @@
-# CoCooked — Stage 1 MVP spec
+# TwistDish — Stage 1 MVP spec
 
 > Historical planning document. For current product decisions, implementation status and the proposed dinner flow, see the [TwistDish handoff](twistdish/README.md).
 
 Version 0.1 · 2026-12-03 · Owner: Alan
-Sources: PRD v0.1 (written as "Dishtree", now CoCooked), roadmap "Stage 1" and "Tech stack".
+Sources: PRD v0.1 (written as "Dishtree", later CoCooked, now TwistDish), roadmap "Stage 1" and "Tech stack".
 Status: draft. Items marked **[DECISION]** have a recommendation and need Alan's yes/no. Nothing here is built yet.
 
 ## 1. Goal and exit criteria
@@ -22,7 +22,7 @@ Also watched, not gating: weekly cooked-and-logged variants (north star), % of a
 
 | # | Question | Recommendation |
 |---|---|---|
-| D1 | Content licence | **Decided 2026-12-07: CC BY-NC-SA 4.0** (was proposed as CC BY-SA 4.0). Recipe text and structure, required on publish; forks keep the parent's licence. Photos and comments: author keeps copyright, grants CoCooked a non-exclusive licence to display. |
+| D1 | Content licence | **Decided 2026-12-07: CC BY-NC-SA 4.0** (was proposed as CC BY-SA 4.0). Recipe text and structure, required on publish; forks keep the parent's licence. Photos and comments: author keeps copyright, grants TwistDish a non-exclusive licence to display. |
 | D2 | Ranking at launch | **Bayesian average of cook-log ratings**, not the raw mean. Recipes with < 3 logs sit in a separate "Needs cooks" list. |
 | D3 | Ingredient normalization | **Curated canonical table (~300 items) + aliases**, AI maps to it, unmatched lines go to an admin queue. One-level parent ("dark rum" → "rum"). |
 | D4 | Seed category | **Desserts and sweet bakes** only, starting with tiramisu from Stage 0. |
@@ -265,6 +265,6 @@ docs/           specs (this file)
 Seeding runs in parallel from week 2 using the manual editor.
 
 ## 10. Open items not blocking the build
-- Domain and trademark check for "CoCooked".
+- Domain and trademark check for "TwistDish".
 - Privacy policy and terms page (needed before the invite goes out; include the CC BY-SA notice).
 - Whether founding group members get an "early cook" badge.
