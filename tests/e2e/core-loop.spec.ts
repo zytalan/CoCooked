@@ -305,19 +305,19 @@ test("photos on cook logs and recipes are shrunk and stripped of location", asyn
 test("admin can take and download a backup; the cron needs its secret", async ({ page, request }) => {
   expect((await request.get("/api/cron/backup")).status()).toBe(401);
   expect((await request.get("/api/cron/backup", { headers: { authorization: "Bearer wrong" } })).status()).toBe(401);
-  expect((await request.get("/admin/backups/cocooked-2026-01-01T00-00-00Z.json.gz")).status()).toBe(404);
+  expect((await request.get("/admin/backups/twistdish-2026-01-01T00-00-00Z.json.gz")).status()).toBe(404);
 
   await signInAs(page, "alan");
   await page.goto("/admin");
   await page.getByRole("button", { name: "Back up now" }).click();
-  const link = page.getByRole("link", { name: /^cocooked-.*\.json\.gz$/ }).first();
+  const link = page.getByRole("link", { name: /^twistdish-.*\.json\.gz$/ }).first();
   await expect(link).toBeVisible();
   const href = (await link.getAttribute("href"))!;
   const res = await page.request.get(href);
   expect(res.status()).toBe(200);
   const { gunzipSync } = await import("node:zlib");
   const backup = JSON.parse(gunzipSync(await res.body()).toString());
-  expect(backup.format).toBe("cocooked-backup");
+  expect(backup.format).toBe("twistdish-backup");
   expect(backup.tables.recipes.length).toBeGreaterThan(0);
 
   await signInAs(page, "sam");

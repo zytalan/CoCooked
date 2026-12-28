@@ -1,6 +1,6 @@
 /**
  * Load a backup (from Admin → Backups, or `npm run db:backup`) into an EMPTY database.
- *   DATABASE_SETUP_URL=postgres://… npm run db:restore -- cocooked-2026-12-06T09-17-00Z.json.gz
+ *   DATABASE_SETUP_URL=postgres://… npm run db:restore -- twistdish-2026-12-06T09-17-00Z.json.gz
  * Without a URL it restores into the local embedded database (.data/pglite must be fresh:
  * run `npm run db:reset` first and set SEED_DEMO=none so nothing is seeded).
  */

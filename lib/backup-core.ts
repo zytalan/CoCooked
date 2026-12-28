@@ -8,7 +8,7 @@ import type { Db } from "./db-core";
  */
 
 export type Backup = {
-  format: "cocooked-backup";
+  format: "twistdish-backup" | "cocooked-backup";
   version: 1;
   created_at: string;
   migrations: string[];
@@ -87,13 +87,14 @@ export async function exportAll(db: Db): Promise<Backup> {
     tables[t] = rows.map((r) => r.r);
   }
   const migrations = (await db.query<{ name: string }>("select name from _migrations order by name")).map((r) => r.name);
-  return { format: "cocooked-backup", version: 1, created_at: new Date().toISOString(), migrations, tables };
+  return { format: "twistdish-backup", version: 1, created_at: new Date().toISOString(), migrations, tables };
 }
 
 export const encodeBackup = (b: Backup) => gzipSync(JSON.stringify(b));
 export function decodeBackup(bytes: Uint8Array): Backup {
   const b = JSON.parse(gunzipSync(bytes).toString("utf8")) as Backup;
-  if (b.format !== "cocooked-backup") throw new Error("Not a TwistDish backup file.");
+  // "cocooked-backup" is the format name from before the rename; those files still restore.
+  if (b.format !== "twistdish-backup" && b.format !== "cocooked-backup") throw new Error("Not a TwistDish backup file.");
   return b;
 }
 

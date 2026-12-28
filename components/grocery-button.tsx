@@ -2,10 +2,15 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { addLines, STORAGE_KEY, type GroceryItem, type GroceryLine } from "@/lib/grocery";
+import { addLines, LEGACY_STORAGE_KEY, STORAGE_KEY, type GroceryItem, type GroceryLine } from "@/lib/grocery";
 
 export function readList(): GroceryItem[] {
   try {
+    const legacy = localStorage.getItem(LEGACY_STORAGE_KEY);
+    if (legacy !== null) {
+      if (localStorage.getItem(STORAGE_KEY) === null) localStorage.setItem(STORAGE_KEY, legacy);
+      localStorage.removeItem(LEGACY_STORAGE_KEY);
+    }
     const v = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "[]");
     return Array.isArray(v) ? v : [];
   } catch {

@@ -20,7 +20,7 @@ async function init(): Promise<Db> {
     throw new Error("DATABASE_URL is not set. The embedded database can't run in production; see docs/deploy.md.");
   }
   // Local dev, or a pull-request preview: a throwaway embedded database with demo data.
-  const dir = isPreviewDeploy() ? "/tmp/cocooked-pglite" : process.env.PGLITE_DIR ?? path.join(process.cwd(), ".data", "pglite");
+  const dir = isPreviewDeploy() ? "/tmp/twistdish-pglite" : process.env.PGLITE_DIR ?? path.join(process.cwd(), ".data", "pglite");
   const db = await createPgliteDb(dir);
   await migrate(db);
   await seedIfEmpty(db);
@@ -29,7 +29,7 @@ async function init(): Promise<Db> {
 }
 
 // One instance per server process (dev hot reload re-evaluates modules).
-const g = globalThis as unknown as { __cocookedDb?: Promise<Db> };
+const g = globalThis as unknown as { __twistdishDb?: Promise<Db> };
 
 /**
  * Every DB read is request-time data. `io()` tells Cache Components so
@@ -38,9 +38,9 @@ const g = globalThis as unknown as { __cocookedDb?: Promise<Db> };
  */
 export async function getDb(): Promise<Db> {
   await io();
-  g.__cocookedDb ??= init().catch((e) => {
-    g.__cocookedDb = undefined;
+  g.__twistdishDb ??= init().catch((e) => {
+    g.__twistdishDb = undefined;
     throw e;
   });
-  return g.__cocookedDb;
+  return g.__twistdishDb;
 }

@@ -16,7 +16,7 @@ import { checkPhotoBytes, photoKeyOk, PHOTO_MAX_BYTES, type PhotoKind } from "./
  */
 
 function localDir() {
-  return process.env.UPLOAD_DIR ?? (process.env.VERCEL ? "/tmp/cocooked-uploads" : path.join(process.cwd(), ".data", "uploads"));
+  return process.env.UPLOAD_DIR ?? (process.env.VERCEL ? "/tmp/twistdish-uploads" : path.join(process.cwd(), ".data", "uploads"));
 }
 
 export function localPhotoPath(key: string) {
