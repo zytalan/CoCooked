@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createPgliteDb, migrate } from "@/lib/db-core";
 import { decodeBackup, encodeBackup, exportAll, insertOrder, parentsFirst, restoreAll } from "@/lib/backup-core";
+import type { Backup } from "@/lib/backup-core";
 import { seedDemo } from "@/supabase/seed/demo";
 
 describe("backup order", () => {
@@ -52,7 +53,7 @@ describe("backup round trip", () => {
 
 describe("backup format name", () => {
   it("still reads files saved before the rename", () => {
-    const old = { format: "cocooked-backup", version: 1, created_at: "2026-12-06T09:17:00.000Z", migrations: [], tables: {} } as const;
+    const old: Backup = { format: "cocooked-backup", version: 1, created_at: "2026-12-06T09:17:00.000Z", migrations: [], tables: {} };
     expect(decodeBackup(encodeBackup(old)).format).toBe("cocooked-backup");
     expect(() => decodeBackup(encodeBackup({ ...old, format: "other" } as never))).toThrow(/Not a TwistDish backup/);
   });
