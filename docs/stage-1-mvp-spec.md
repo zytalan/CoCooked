@@ -1,5 +1,7 @@
 # CoCooked — Stage 1 MVP spec
 
+> Historical planning document. For current product decisions, implementation status and the proposed dinner flow, see the [TwistDish handoff](twistdish/README.md).
+
 Version 0.1 · 2026-12-03 · Owner: Alan
 Sources: PRD v0.1 (written as "Dishtree", now CoCooked), roadmap "Stage 1" and "Tech stack".
 Status: draft. Items marked **[DECISION]** have a recommendation and need Alan's yes/no. Nothing here is built yet.

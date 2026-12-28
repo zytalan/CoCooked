@@ -15,3 +15,9 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
 
 <!-- END:nextjs-agent-upgrade -->
+
+## TwistDish product context
+
+For product, design, or feature work, start with [the current handoff](docs/twistdish/README.md). It separates founder decisions from proposed behaviour and maps the existing app to the redesign. Check the linked files relevant to the task. The archived UI boards and Stage 1 spec explain history.
+
+Keep the handoff current when a product decision changes. Record what the owner chose, label proposals, and verify the implementation before calling a feature shipped. Keep private chats, pantry photos, personal data, and credentials out of public documentation.

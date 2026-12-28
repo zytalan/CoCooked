@@ -1,8 +1,10 @@
 # TwistDish
 
-A recipe site where every dish is a family tree of variants: anyone can fork a recipe, change it, and only people who actually cooked a version get to rank it.
+TwistDish is a cookbook for people who want to make dinner but have no dish in mind. Start with what is in the kitchen, adjust one suggestion, and learn how each change affects the food.
 
-Status: Stage 1 in progress. Spec: [`docs/stage-1-mvp-spec.md`](docs/stage-1-mvp-spec.md).
+**[Start here for the current product and design handoff](docs/twistdish/README.md)** · [Dinner walkthrough](docs/twistdish/dinner-flow.md) · [Illustrated cookbook](docs/twistdish/cookbook.md) · [Review and next steps](docs/twistdish/validation.md)
+
+**Today’s app** supports finding dishes, matching pantry ingredients, comparing versions, cooking, logging results and publishing a credited twist. The [original Stage 1 spec](docs/stage-1-mvp-spec.md) describes the earlier plan. The kitchen photo, guided dinner suggestions and illustrated lessons are design work in progress.
 
 ## Run it
 
