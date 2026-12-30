@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Comments } from "@/components/comments";
+import { BranchList, VersionLight, type BranchRow } from "@/components/branch-list";
 import { GroceryButton } from "@/components/grocery-button";
 import { Differences, RecipeMeta, Stars, UserLink } from "@/components/ui";
 import { currentUser, requireUser } from "@/lib/auth";
@@ -89,6 +90,36 @@ export default async function RecipePage({ params, searchParams }: PageProps<"/r
   const ownPhoto = photoUrl(recipe.photo_path);
   const cover = ownPhoto ?? dish.hero_photo_path;
   const olderRevisionLogs = logs.filter((l) => l.recipe_revision < recipe.revision).length;
+  const rankAt = config.ranking.needsCooksBelow;
+  const cooks = stats?.cookCount ?? 0;
+
+  // "Where it grows": the line back to the original, this version, and up to 3 of its own twists.
+  const boardById = new Map(board.recipes.map((r) => [r.id, r]));
+  const children = family.filter((r) => r.parentId === id && r.status === "published");
+  const shownChildren = [...children]
+    .sort((a, b) => (board.stats.get(b.id)?.cookCount ?? 0) - (board.stats.get(a.id)?.cookCount ?? 0))
+    .slice(0, 3);
+  const rowFor = (r: { id: string; parentId: string | null; title: string; author_name: string }, current = false): BranchRow => {
+    const s2 = board.stats.get(r.id);
+    return {
+      id: r.id,
+      parentId: r.parentId,
+      title: r.title,
+      cooks: s2?.cookCount ?? 0,
+      avg: s2?.avg ?? null,
+      ranked: (s2?.n ?? 0) >= rankAt,
+      top: r.id === board.topId,
+      author: r.author_name,
+      note: r.parentId ? (boardById.get(r.id) ? board.differences.get(r.id)?.slice(0, 2).join(" · ") || null : null) : "the original",
+      current,
+    };
+  };
+  const lineageRows: BranchRow[] = [
+    ...parents.map((p) => rowFor(p)),
+    rowFor({ id, parentId: recipe.parent_id, title: recipe.title, author_name: recipe.author_name }, true),
+    ...shownChildren.map((c) => rowFor(c)),
+  ];
+  const moreTwists = children.length > shownChildren.length ? children.length - shownChildren.length : 0;
 
   // schema.org Recipe for search engines (roadmap item 16). Ratings only from counted cook logs.
   const jsonLd = {
@@ -122,26 +153,34 @@ export default async function RecipePage({ params, searchParams }: PageProps<"/r
         ))}
       </nav>
 
-      {sp.logged && <p className="card border-good text-good">Cook logged. Thanks — this is what ranks versions.</p>}
+      {sp.logged && (
+        <p role="status" data-surface="night" className="flex items-center gap-4 rounded-2xl bg-[var(--td-c-night)] px-5 py-4 text-[15px] text-[var(--td-c-night-ink)]">
+          <VersionLight cooks={Math.max(1, cooks)} rankAt={rankAt} fresh />
+          <span>
+            <span className="font-semibold">Cook logged.</span> You lit {recipe.title}.{" "}
+            <span className="text-[var(--td-c-night-muted)]">
+              {cooks >= rankAt ? "It's ranked now: your rating counts." : `${rankAt - cooks} more cook${rankAt - cooks === 1 ? "" : "s"} will rank it.`}
+            </span>
+          </span>
+        </p>
+      )}
 
-      <header className="flex flex-col gap-2">
-        {cover && (
-          <figure>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={cover} alt={ownPhoto ? recipe.title : dish.name} className="aspect-[16/9] w-full rounded-lg object-cover" />
-            {!ownPhoto && <figcaption className="mt-1 text-xs text-muted">Photo of {dish.name}{dish.hero_photo_credit ? ` · ${dish.hero_photo_credit}` : ""}, not this exact version.</figcaption>}
-          </figure>
-        )}
-        <h1 className="text-3xl font-semibold">{recipe.title}</h1>
-        <p className="text-sm text-muted">
+      <header className="grid gap-6 md:grid-cols-[1fr_20rem] md:items-start">
+        <div className="flex flex-col gap-3">
+        <p className="text-[13px] font-semibold uppercase tracking-[0.08em] text-muted">
+          {recipe.parent_id ? `A twist on ${parents.at(-1)?.title ?? dish.name}` : `${dish.name} · the original`}
+        </p>
+        <h1 className="text-[34px] leading-[1.08] md:text-[44px]">{recipe.title}</h1>
+        <p className="text-[15px] text-muted">
           by <UserLink username={recipe.author_username} name={recipe.author_name} />
           {recipe.revision > 1 && <> · revision {recipe.revision}</>}
           {" · "}
           <a href={licenceInfo(recipe.licence).url} className="link" rel="license">{licenceInfo(recipe.licence).label}</a>
         </p>
-        {recipe.summary && <p>{recipe.summary}</p>}
+        {recipe.summary && <p className="text-[17px] md:text-[19px]">{recipe.summary}</p>}
         <RecipeMeta servings={recipe.servings} minutes={recipe.total_minutes} difficulty={recipe.difficulty} />
-        <div className="flex flex-wrap items-center gap-3 text-sm">
+        <div className="flex flex-wrap items-center gap-3 text-[15px]">
+          <VersionLight cooks={cooks} top={id === board.topId} rankAt={rankAt} />
           <Stars value={stats?.avg ?? null} />
           <span className="text-muted">
             {t.cooks(stats?.cookCount ?? 0)}
@@ -165,8 +204,8 @@ export default async function RecipePage({ params, searchParams }: PageProps<"/r
           </div>
         ) : null}
         <div className="mt-2 flex flex-wrap gap-2">
-          <Link href={`/r/${id}/cook`} className="btn">Cook mode</Link>
           <Link href={`/r/${id}/cooked`} className="btn">{t.iCookedIt}</Link>
+          <Link href={`/r/${id}/cook`} className="btn-ghost">Cook mode</Link>
           <Link href={`/r/${id}/fork`} className="btn-ghost">{t.fork}</Link>
           {recipe.author_id === user?.id && config.allowRecipeEdits && (
             <Link href={`/r/${id}/edit`} className="btn-ghost">Edit</Link>
@@ -178,11 +217,32 @@ export default async function RecipePage({ params, searchParams }: PageProps<"/r
           <GroceryButton title={recipe.title} lines={groceryLines} />
         </div>
         {!user && (
-          <p className="text-xs text-muted">
+          <p className="text-[13px] text-muted">
             <Link href={`/signin?next=/r/${id}`} className="link">Sign in</Link> to log a cook or twist this recipe.
           </p>
         )}
+        </div>
+        {cover && (
+          <figure className="md:order-last">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={cover} alt={ownPhoto ? recipe.title : dish.name} className="aspect-[4/3] w-full rounded-2xl object-cover" />
+            {!ownPhoto && <figcaption className="mt-1 text-[13px] text-muted">Photo of {dish.name}{dish.hero_photo_credit ? ` · ${dish.hero_photo_credit}` : ""}, not this exact version.</figcaption>}
+          </figure>
+        )}
       </header>
+
+      <section aria-labelledby="where-it-grows" className="flex flex-col gap-2 border-t border-line pt-6">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 id="where-it-grows" className="text-[22px]">Where it grows</h2>
+          <Link href={`/d/${dish.slug}?view=map`} className="link text-[15px]">See every branch of {dish.name} →</Link>
+        </div>
+        <BranchList
+          rows={lineageRows}
+          rankAt={rankAt}
+          twistHref={(rid) => `/r/${rid}/fork`}
+          more={moreTwists ? { [id]: <Link href={`/d/${dish.slug}`} className="link">{moreTwists} more twist{moreTwists === 1 ? "" : "s"} of this →</Link> } : undefined}
+        />
+      </section>
 
       {(warnings.length > 0 || unmatched > 0) && (
         <aside className="rounded-xl bg-warn-bg p-4 text-sm text-warn-fg">
@@ -208,12 +268,12 @@ export default async function RecipePage({ params, searchParams }: PageProps<"/r
         </nav>
       )}
 
-      <div className="grid gap-6 sm:grid-cols-[1fr_1.4fr]">
+      <div className="grid gap-8 border-t border-line pt-6 md:grid-cols-[1fr_1.5fr]">
         <section>
-          <h2 className="mb-2 text-lg font-medium">Ingredients</h2>
-          <ul className="flex flex-col gap-1 text-sm">
+          <h2 className="mb-3 text-[22px]">Ingredients</h2>
+          <ul className="flex flex-col divide-y divide-line text-[16px]">
             {lines.map((l) => (
-              <li key={l.position}>
+              <li key={l.position} className="py-1.5">
                 {l.original_text /* as the author wrote it; the matched ingredient drives labels and diffs */}
               </li>
             ))}
@@ -240,8 +300,8 @@ export default async function RecipePage({ params, searchParams }: PageProps<"/r
           )}
         </section>
         <section>
-          <h2 className="mb-2 text-lg font-medium">Steps</h2>
-          <ol className="flex list-decimal flex-col gap-2 pl-5 text-sm">
+          <h2 className="mb-3 text-[22px]">Steps</h2>
+          <ol className="flex list-decimal flex-col gap-3 pl-5 text-[16px] leading-relaxed marker:font-semibold marker:text-muted">
             {recipe.steps.map((s) => <li key={s.n}>{s.text}</li>)}
           </ol>
         </section>
@@ -250,14 +310,14 @@ export default async function RecipePage({ params, searchParams }: PageProps<"/r
       {recipe.source_note && <p className="text-xs text-muted">Note: {recipe.source_note}</p>}
 
       <section>
-        <h2 className="mb-2 text-lg font-medium">Cook logs</h2>
+        <h2 className="mb-3 text-[22px]">Cook logs</h2>
         {olderRevisionLogs > 0 && (
           <p className="mb-2 text-sm text-muted">{t.cooks(olderRevisionLogs)} rated an earlier revision.</p>
         )}
         {logs.length === 0 && <p className="text-sm text-muted">Nobody has logged a cook yet. Be the first.</p>}
-        <ul className="flex flex-col gap-2">
+        <ul className="flex flex-col divide-y divide-line border-y border-line">
           {logs.map((l) => (
-            <li key={l.id} className="card text-sm">
+            <li key={l.id} className="py-4 text-[15px]">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span>
                   <UserLink username={l.username} name={l.display_name} /> <Stars value={l.rating} />
